@@ -112,7 +112,7 @@ function buildFamily(hero){
   mesh.scale.set(...scale)
   return mesh
  }
- const honey='#ef9839',butter='#ffda8c',ivory='#fff7ea',seal='#57424a',cocoa='#372537'
+ const honey='#d98c42',butter='#ffdb91',ivory='#fff7ea',seal='#57424a',cocoa='#372537'
  function tuft(p,x,y,z,w,h,angle,base,tip){
   const lock=sculpt(p,[x,y,z],[w,h,w*.79],
    (u,v,d)=>[u*(1+.52*v)+.34*v*v,v,d*(1+.5*v)],
@@ -144,8 +144,21 @@ function buildFamily(hero){
  sculpt(dog,[0,0,0],[1.18,.554,.51],
   (x,y,z)=>[x,y*(1+.16*x)+.085*x*x,z*(1+.17*x)],
   (x,y)=>tint('#ffdc97',honey,y+1.03))
- ball(dog,fur,.75,.109,.035,.585,.694,.522)
- for(let i=0;i<4;i++)tuft(dog,.604+.173*i,-.099+.04*i,.34,.213,.52-.049*i,.06+i*.144,'#ffcf75',cream)
+ // Long wavy feathering around the throat and ears.
+ function feather(p,at,scale,bend,phase,base,tip){
+  return sculpt(p,at,scale,(x,y,z)=>{
+   const u=(1-y)*.5,w=1.14-.69*u*u
+   const wave=Math.sin(7*u+phase)
+   return [x*w+bend*u+.19*wave,y,z*w+.2*wave]
+  },(x,y,z)=>tint(tip,base,(y+1)*.63+.09*x),21)
+ }
+ sculpt(dog,[.894,.195,.039],[.622,.825,.565],
+  (x,y,z)=>[x+.24*y,y,z],(x,y)=>tint(butter,honey,y+.78))
+ for(let i=0;i<6;i++){
+  const u=i/5
+  feather(dog,[.51+.172*i,.025+.087*u,.403+.14*Math.sin(pi*u)],
+   [.196,.54+.18*Math.sin(pi*u),.139],-.83+.62*u,i*.84,'#e49a46','#ffdf99')
+ }
  const paws=[]
  for(const k of [-1,1])for(const dir of [-1,1]){
   const paw=group(dog,dir*.69,-.106,k*.285)
@@ -157,39 +170,68 @@ function buildFamily(hero){
  }
  ball(dog,pine,.083,0,0,.154,.584,.556)
  dot(dog,trim,.113,-.246,.519,.094)
- ball(dog,red,.89,.266,.14,.637,.205,.609).rotation.z=-.29
+ ball(dog,red,.89,.266,.14,.637,.155,.609).rotation.z=-.29
  dot(dog,trim,1.113,.01,.663,.168)
- const muzzle=group(dog,1.115,.886,.139)
- muzzle.rotation.y=.54
- sculpt(muzzle,[0,0,0],[.853,.763,.747],
-  (x,y,z)=>[x*(1-.05*y),y,z*(1-y*.07)],
-  (x,y,z)=>tint('#f4a73d','#ffe29d',(-y-.19)*1.7+Math.max(0,z-.6)*.53),45)
+ const muzzle=group(dog,1.022,.93,.127)
+ muzzle.scale.z=.915
+ // The forehead slopes into the bridge. Warm shading around the eyes
+ // and a lighter stripe at the brow are part of the coat.
+ sculpt(muzzle,[0,0,0],[.751,.725,.789],
+  (x,y,z)=>[x*(1-.07*y),y+.06*z,z*(1-.15*y)],(x,y,z)=>{
+   const brow=Math.exp(-18*((Math.abs(x)-.56)**2+(y-.38)**2))
+   const socket=Math.exp(-20*((Math.abs(x)-.6)**2+(y-.135)**2))
+   return tint(tint('#de9448','#ffdb8f',.2-.88*y+.64*brow+.21*z),'#845034',socket*.98)
+  },54)
  const ears=[]
  for(const k of [-1,1]){
-  const flap=group(muzzle,k*.658,.346,-.121)
-  ears.push({flap,k})
-  sculpt(flap,[k*.195,-.455,0],[.331,.634,.269],
-   (x,y,z)=>[x*(1-.24*y)-k*y*.35,y,z+.35*y*y-.25*x*k],
-   (x,y)=>tint('#b35621','#ed942d',y+.54),30)
-  for(let i=0;i<2;i++)tuft(flap,k*(.305+i*.135),-.823+i*.099,.021,.137,.282,.47*k,'#b96023','#d67825')
-  gaze(muzzle,k,.371,.099,.661,.126,false)
-  ball(muzzle,'#ffda80',k*.388,.304,.576,.096,.032,.039).rotation.z=-k*.25
+  const flap=group(muzzle,k*.534,.466,-.218)
+  ears.push(flap)
+  sculpt(flap,[k*.171,-.485,-.09],[.242,.64,.405],
+   (x,y,z)=>{
+    const wave=Math.sin(10*z+1.2*Math.sin(y*5)+y)
+    return [x*(1+.091*wave)-.21*k*y,y+.052*wave*(1-y),z+.39*y+.085*Math.sin(y*5)]
+   },(x,y,z)=>tint('#99512a','#df984f',y*.55+.55+.14*z+.087*Math.sin(10*z+1.2*Math.sin(y*5)+y)),54)
+  gaze(muzzle,k,.494,.172,.543,.118,false)
+  eyes[eyes.length-1].parent.rotation.y=k*.825
+  eyes[eyes.length-1].parent.scale.y=.842
  }
- // The bridge, jowls and bottom jaw overlap into a long rounded muzzle.
- ball(muzzle,'#ffdc93',0,-.391,.734,.428,.279,.355)
- ball(muzzle,'#482032',0,-.376,.906,.344,.217,.231)
- const tongue=group(muzzle,0,-.45,1.101)
- ball(tongue,'#fa6276',0,-.097,0,.131,.218,.079)
- line(tongue,'#d53756',.008,[[0,-.083,.08],[0,-.15,.078],[0,-.201,.069]])
- ball(muzzle,'#ffce76',0,-.142,.79,.291,.205,.395)
+ // Each ring defines depth, centre height, half width and half height.
+ // Interpolate the rings to keep the smiling jaw and curled tongue smooth.
+ function profile(parent,rings,base,tip){
+  const curve=new T.CatmullRomCurve3(rings.map(([z,y,w])=>new T.Vector3(z,y,w)))
+  const heights=new T.CatmullRomCurve3(rings.map(([z,y,w,h])=>new T.Vector3(z,y,h)))
+  const sections=36,steps=24,positions=[],colors=[],indices=[]
+  for(let i=0;i<=sections;i++){
+   const f=i/sections,v=curve.getPoint(f),h=heights.getPoint(f).z
+   for(let j=0;j<steps;j++){
+    const a=2*pi*j/steps,c=tint(base,tip,.23*f+.55-.54*Math.sin(a))
+    positions.push(v.z*Math.cos(a),v.y+h*Math.sin(a),v.x)
+    colors.push(c.r,c.g,c.b)
+    if(i){
+     const l=(i-1)*steps+j,n=(i-1)*steps+(j+1)%steps
+     indices.push(l,n,l+steps,n,n+steps,l+steps)
+    }
+   }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  return add(parent,new T.Mesh(geo,coat),0,0,0)
+ }
+ profile(muzzle,[[.18,-.235,0,0],[.49,-.36,.522,.294],[.84,-.529,.379,.18],[1.09,-.614,.27,.091],[1.19,-.606,0,0]],'#ad602a','#ffdc99')
+ profile(muzzle,[[.206,-.114,0,0],[.444,-.179,.622,.125],[.782,-.373,.482,.213],[1.043,-.469,.307,.166],[1.203,-.441,0,0]],'#301929','#511f2c')
+ profile(muzzle,[[.284,-.03,0,0],[.562,-.09,.521,.255],[.894,-.146,.402,.223],[1.207,-.166,.348,.221],[1.379,-.176,.244,.163],[1.45,-.197,0,0]],'#d68a40','#ffdb9d')
  for(const k of [-1,1]){
-  ball(muzzle,'#ffe5ab',k*.164,-.259,.944,.254,.175,.282)
-  for(let j=0;j<3;j++)dot(muzzle,'#ae6939',k*(.213+.055*j),-.284+.045*(j%2),1.219-j*.018,.014)
+  for(let j=0;j<3;j++)dot(muzzle,'#a06a47',k*(.353-.014*j),-.205-.037*(j%2),1.122+j*.077,.013)
  }
- sculpt(muzzle,[0,-.144,1.182],[.227,.142,.128],
-  (x,y,z)=>[x*(1+y*.32),y,z],(x,y)=>tint('#211626','#50404a',y+.07))
- ball(muzzle,'!#ffe8cf',-.063,-.079,1.289,.046,.016,.014)
- for(const k of [-1,1])dot(muzzle,'#170f1d',k*.104,-.148,1.289,.032)
+ const tongue=group(muzzle,-.103,-.436,.782)
+ tongue.rotation.y=-.21
+ profile(tongue,[[0,0,0,0],[.2,-.057,.203,.104],[.417,-.196,.226,.097],[.57,-.249,.216,.094],[.66,-.18,.164,.089],[.685,-.089,0,0]],'#ff9a9a','#ed5775')
+ sculpt(muzzle,[0,-.105,1.374],[.255,.161,.144],
+  (x,y,z)=>[x*(1+y*.26),y,z],(x,y)=>tint('#1c1420','#463438',y+.05))
+ ball(muzzle,'!#fff6ea',-.132,-.024,1.473,.045,.013,.013)
+ for(const k of [-1,1])dot(muzzle,'#170f1d',k*.148,-.114,1.487,.037)
  const riderCat=group(dog,-.411,.482,.036)
  ball(riderCat,ivory,0,.255,.076,.502,.55,.428)
  const cat=group(riderCat,0,1.038,.06)
@@ -225,12 +267,12 @@ function buildFamily(hero){
   const step=t*8.3
   dog.position.y=-.56+Math.sin(step)*.067-.14*kick
   dog.rotation.z=-.105*kick
-  muzzle.rotation.z=Math.sin(step+.4)*.045+.1*kick-.094
-  muzzle.rotation.y=.394+.044*Math.sin(t*1.76)
+  muzzle.rotation.x=.157+.043*Math.sin(step+.4)-.1*kick
+  muzzle.rotation.y=1.409+.063*Math.sin(t*1.76)
   tongue.rotation.z=.14*Math.cos(step)
-  tongue.scale.y=1+.151*Math.cos(step)
+  tongue.scale.y=1+.09*Math.cos(step)
   tail.rotation.z=Math.sin(t*7)*.181
-  for(const {flap,k} of ears)flap.rotation.z=k*(.099+.15*Math.sin(step-.73))
+  for(const flap of ears)flap.rotation.x=.106+.11*Math.sin(step-.73)
   for(const {paw,k,dir} of paws)paw.rotation.z=k*dir*.396*Math.cos(step)
   for(let i=0;i<eyes.length;i++){
    const phase=(t+(i%2)*1.69)%4.3

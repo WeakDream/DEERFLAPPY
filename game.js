@@ -350,8 +350,8 @@ function frame(now){
 
  if(state==='home'){
  animateFamily(a,0)
- let z=Math.min(span*(mobile?.107:.052),mobile?.93:1.17)
- hero.scale.setScalar(z);hero.position.set(mobile?0:span*.24,(mobile?-2.23:.24)+.135*Math.sin(a*2),0)
+ let z=Math.min(span*(mobile?.101:.05),mobile?.93:1.17)
+ hero.scale.setScalar(z);hero.position.set(mobile?-span*.018:span*.24,(mobile?-2.23:.24)+.135*Math.sin(a*2),0)
  hero.rotation.z=.113+.036*Math.sin(a*2)
  demo.scale.setScalar(z*1.08);demo.position.set(hero.position.x-.37*z,hero.position.y-2*z,-.7)
  }else flight()
