@@ -8,6 +8,7 @@ function activateSlide(){
  if(!holding||sliding||fingers.size!==2||slideCharge<slideMax)return
  slideCharge=0
  sliding=true
+ slideTransition(true)
  showPower()
 }
 function midpoint(){
@@ -39,12 +40,7 @@ function renderControls(){
 }
 function setHold(active,at){
  if(active===holding)return
- if(active){
-  pending=null
-  const turn=transitionAt(at)
-  if(!turn||charge<chargeMax||at>turn.at+.085)return
-  heldStar=turn;charge=0;showPower()
- }
+ if(active)pending=null
  holding=active
  if(active){
   if(at>=encoreAt)activateSlide()
@@ -53,6 +49,7 @@ function setHold(active,at){
   pool.forEach(t=>t.visible=false)
   burst(hero.position.x,y,18)
  }else{
+  if(sliding)slideTransition(false)
   sliding=false;showPower()
   braces.forEach(t=>t.visible=false)
  }
@@ -64,14 +61,14 @@ function clearControls(){
 // A short chord window prevents the earlier finger from nudging the player.
 // Backdate a single impulse to the actual touch, including a quick tap.
 function flushPending(now,force=false){
- if(pending&&(force||now-pending.at>=(transitionAt(now)?.075:.034))){
+ if(pending&&(force||now-pending.at>=.05)){
   push(pending.dir,pending.at)
   pending=null
  }
 }
 function press(id,dir){
  if(state!=='run'||pressed.has(id))return
- const at=songClock()-anchor
+ const at=playTime()
  flushPending(at)
  pressed.set(id,dir)
  if(new Set(pressed.values()).size===2)setHold(true,at)
@@ -86,7 +83,7 @@ function release(id,cancelled=false){
  if(fingers.delete(id))resetDrag()
  if(pending?.id===id){
   if(cancelled)pending=null
-  else flushPending(songClock()-anchor,true)
+  else flushPending(playTime(),true)
  }
  if(new Set(pressed.values()).size<2)setHold(false)
  renderControls()

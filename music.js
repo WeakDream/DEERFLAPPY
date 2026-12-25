@@ -39,7 +39,7 @@ function pluck(at,hz,end,vol,len,type='sine'){
 // Use the accompaniment's root and fifth, never the lead melody cursor.
 let lastHit=-Infinity,holdGain,holdVoices
 function rootAtPlayhead(){
- const beat=Math.max(0,beatAt(songClock()-anchor))
+ const beat=Math.max(0,beatAt(playTime()))
  return bass[Math.floor(beat/4)%32]*keyRatio(beat)
 }
 function strike(dir){

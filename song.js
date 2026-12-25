@@ -67,8 +67,7 @@ function passageAt(t){
  return i
 }
 for(const n of song)n.part=route[passageAt(n.at)].part
-// Each phrase ends in a sustained note. The paired star signals an upcoming
-// key change, independently of the shorter instrument changes in the encore.
+// Modulations follow musical phrases. Twin stars follow changes of flight direction.
 const keyNames=['F','G','F','G','A','G','A','B♭']
 const transpositions=[0,2,0,2,4,2,4,5]
 function keyRatio(beat){
@@ -79,7 +78,6 @@ song.forEach((n,i)=>{
  n.hz*=keyRatio(n.beat)
  const after=song[i+1]
  if(after&&Math.floor(after.beat/32)>Math.floor(n.beat/32)){
-  n.twin=true
   n.changeAt=after.at
   n.key=keyNames[Math.floor(after.beat/32)]
   changes.push(n)
@@ -87,4 +85,14 @@ song.forEach((n,i)=>{
 })
 function transitionAt(t){
  return changes.find(n=>t>=n.at-1.35&&t<n.changeAt)
+}
+// Use the last note on a plateau as the turning point. Never mark the
+// seam between rounds just because the first note resets to the start.
+for(let i=1;i<song.length-1;i++){
+ if(i===firstCount-1||i===firstCount)continue
+ const n=song[i]
+ let prev=i-1
+ while(prev>0&&song[prev].y===n.y)prev--
+ const incoming=n.y-song[prev].y,outgoing=song[i+1].y-n.y
+ if(incoming*outgoing<0)n.turnDir=Math.sign(outgoing)
 }
