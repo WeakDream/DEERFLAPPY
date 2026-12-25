@@ -3,33 +3,28 @@ const pressed=new Map(),fingers=new Map()
 // The pickup to the reprise opens after the last first-pass note.
 const freeGlide=()=>time>=glideAt
 let dragStart=null,sliding=false
-function activateSlide(){
- if(!freeGlide()||!holding||sliding||!fingers.size)return
- rebound=0
+function enterGlide(){
  sliding=true
+ pending=null
+ rebound=0
+ y=T.MathUtils.clamp(heightAt(glideAt),-5.1,5.1)
+ motion={from:y,at:time,steps:0,dir:0}
+ pool.forEach(t=>t.visible=false)
+ if(fingers.size)setHold(true,time,true)
  resetDrag()
-}
-function midpoint(){
- if(!fingers.size)return null
- let total=0
- for(const value of fingers.values())total+=value
- return total/fingers.size
+ controls.hidden=true
+ showPower()
 }
 function resetDrag(){
- const center=midpoint()
- dragStart=holding&&sliding&&center!==null?{center,y}:null
- lockLabel.textContent=dragStart?'↕ 单指可滑':'❄ 悬停'
+ const [id,center]=fingers.entries().next().value||[]
+ dragStart=sliding&&id!==undefined?{id,center,y}:null
+ lockLabel.textContent=sliding?'↕ 单指滑动':'❄ 悬停'
 }
 function slideFinger(e){
  if(!fingers.has(e.pointerId))return
- if(freeGlide()&&!sliding&&state==='run'){
-  if(!holding&&Math.abs(e.clientY-fingers.get(e.pointerId))<5)return
-  if(holding)activateSlide()
-  else setHold(true,playTime(),true)
- }
  fingers.set(e.pointerId,e.clientY)
- if(!sliding||!holding||!dragStart||state!=='run')return
- const delta=dragStart.center-midpoint()
+ if(!sliding||dragStart?.id!==e.pointerId||state!=='run')return
+ const delta=dragStart.center-e.clientY
  const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
  motion.from=y=dest
 }
@@ -50,11 +45,9 @@ function setHold(active,at,soft=false){
   const speed=Math.abs(velocityAt(at))
   y=heightAt(at)
   motion={from:y,at,steps:0,dir:0}
-  activateSlide()
   pool.forEach(t=>t.visible=false)
   if(!soft)brakeImpact(speed)
  }else{
-  sliding=false
   holdSound(false)
  }
  resetDrag();renderControls()
@@ -65,9 +58,8 @@ function clearControls(){
 // A short chord window prevents the earlier finger from nudging the player.
 // Backdate a single impulse to the actual touch, including a quick tap.
 function flushPending(now,force=false){
- if(pending?.touch&&freeGlide()&&!force)return
  if(pending&&(force||now-pending.at>=.05)){
-  push(pending.dir,pending.touch&&freeGlide()?now:pending.at)
+  push(pending.dir,pending.at)
   pending=null
  }
 }
@@ -75,16 +67,15 @@ function press(id,dir){
  if(state!=='run'||pressed.has(id))return
  const at=playTime()
  flushPending(at)
- const wasDual=new Set(pressed.values()).size===2
  pressed.set(id,dir)
- if(sliding){
-  if(!wasDual&&new Set(pressed.values()).size===2)brakeImpact(0)
+ if(sliding&&fingers.has(id)){
+  setHold(true,at,true)
   renderControls();return
  }
  if(new Set(pressed.values()).size===2)setHold(true,at)
  else{
   flushPending(at,true)
-  pending={id,dir,at,touch:fingers.has(id)}
+  pending={id,dir,at}
  }
  renderControls()
 }
@@ -95,10 +86,7 @@ function release(id,cancelled=false){
   if(cancelled)pending=null
   else flushPending(playTime(),true)
  }
- if(sliding){
-  if(fingers.size){renderControls();return}
-  sliding=false
- }
+ if(sliding&&fingers.size){renderControls();return}
  if(new Set(pressed.values()).size<2)setHold(false)
  renderControls()
 }
@@ -106,7 +94,7 @@ window.addEventListener('pointerdown',e=>{
  if(state!=='run'||e.button!==0||e.target.closest('button,dialog'))return
  e.preventDefault()
  document.body.setPointerCapture(e.pointerId)
- if(e.pointerType==='touch'||freeGlide())fingers.set(e.pointerId,e.clientY)
+ fingers.set(e.pointerId,e.clientY)
  press(e.pointerId,e.clientX<innerWidth/2?1:-1)
  resetDrag()
 })

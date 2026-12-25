@@ -57,7 +57,7 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
 <main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按急停</p><button class="play" id="start">▶　开始飞行</button></main>
-<div id="slidePower" class="ready" hidden>↕ 自由滑动</div><div id="hint" hidden></div>
+<div id="slidePower" class="ready" hidden>↕ 单指滑动</div><div id="hint" hidden></div>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
@@ -544,33 +544,28 @@ const pressed=new Map(),fingers=new Map()
 // The pickup to the reprise opens after the last first-pass note.
 const freeGlide=()=>time>=glideAt
 let dragStart=null,sliding=false
-function activateSlide(){
- if(!freeGlide()||!holding||sliding||!fingers.size)return
- rebound=0
+function enterGlide(){
  sliding=true
+ pending=null
+ rebound=0
+ y=T.MathUtils.clamp(heightAt(glideAt),-5.1,5.1)
+ motion={from:y,at:time,steps:0,dir:0}
+ pool.forEach(t=>t.visible=false)
+ if(fingers.size)setHold(true,time,true)
  resetDrag()
-}
-function midpoint(){
- if(!fingers.size)return null
- let total=0
- for(const value of fingers.values())total+=value
- return total/fingers.size
+ controls.hidden=true
+ showPower()
 }
 function resetDrag(){
- const center=midpoint()
- dragStart=holding&&sliding&&center!==null?{center,y}:null
- lockLabel.textContent=dragStart?'↕ 单指可滑':'❄ 悬停'
+ const [id,center]=fingers.entries().next().value||[]
+ dragStart=sliding&&id!==undefined?{id,center,y}:null
+ lockLabel.textContent=sliding?'↕ 单指滑动':'❄ 悬停'
 }
 function slideFinger(e){
  if(!fingers.has(e.pointerId))return
- if(freeGlide()&&!sliding&&state==='run'){
-  if(!holding&&Math.abs(e.clientY-fingers.get(e.pointerId))<5)return
-  if(holding)activateSlide()
-  else setHold(true,playTime(),true)
- }
  fingers.set(e.pointerId,e.clientY)
- if(!sliding||!holding||!dragStart||state!=='run')return
- const delta=dragStart.center-midpoint()
+ if(!sliding||dragStart?.id!==e.pointerId||state!=='run')return
+ const delta=dragStart.center-e.clientY
  const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
  motion.from=y=dest
 }
@@ -591,11 +586,9 @@ function setHold(active,at,soft=false){
   const speed=Math.abs(velocityAt(at))
   y=heightAt(at)
   motion={from:y,at,steps:0,dir:0}
-  activateSlide()
   pool.forEach(t=>t.visible=false)
   if(!soft)brakeImpact(speed)
  }else{
-  sliding=false
   holdSound(false)
  }
  resetDrag();renderControls()
@@ -606,9 +599,8 @@ function clearControls(){
 // A short chord window prevents the earlier finger from nudging the player.
 // Backdate a single impulse to the actual touch, including a quick tap.
 function flushPending(now,force=false){
- if(pending?.touch&&freeGlide()&&!force)return
  if(pending&&(force||now-pending.at>=.05)){
-  push(pending.dir,pending.touch&&freeGlide()?now:pending.at)
+  push(pending.dir,pending.at)
   pending=null
  }
 }
@@ -616,16 +608,15 @@ function press(id,dir){
  if(state!=='run'||pressed.has(id))return
  const at=playTime()
  flushPending(at)
- const wasDual=new Set(pressed.values()).size===2
  pressed.set(id,dir)
- if(sliding){
-  if(!wasDual&&new Set(pressed.values()).size===2)brakeImpact(0)
+ if(sliding&&fingers.has(id)){
+  setHold(true,at,true)
   renderControls();return
  }
  if(new Set(pressed.values()).size===2)setHold(true,at)
  else{
   flushPending(at,true)
-  pending={id,dir,at,touch:fingers.has(id)}
+  pending={id,dir,at}
  }
  renderControls()
 }
@@ -636,10 +627,7 @@ function release(id,cancelled=false){
   if(cancelled)pending=null
   else flushPending(playTime(),true)
  }
- if(sliding){
-  if(fingers.size){renderControls();return}
-  sliding=false
- }
+ if(sliding&&fingers.size){renderControls();return}
  if(new Set(pressed.values()).size<2)setHold(false)
  renderControls()
 }
@@ -647,7 +635,7 @@ window.addEventListener('pointerdown',e=>{
  if(state!=='run'||e.button!==0||e.target.closest('button,dialog'))return
  e.preventDefault()
  document.body.setPointerCapture(e.pointerId)
- if(e.pointerType==='touch'||freeGlide())fingers.set(e.pointerId,e.clientY)
+ fingers.set(e.pointerId,e.clientY)
  press(e.pointerId,e.clientX<innerWidth/2?1:-1)
  resetDrag()
 })
@@ -860,7 +848,7 @@ function caption(){
 
 }
 function begin(){
- initAudio();clearControls();impactAt=-Infinity;controls.hidden=false
+ initAudio();clearControls();sliding=false;resetDrag();impactAt=-Infinity;controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
  twins=rebound=0;turnHint=null;hint.hidden=true
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
@@ -922,7 +910,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>第二章可双按后松开一指，也可直接滑。<br>星星从中线散开，高音往上，低音往下。<br>键盘可用 ← → 或 A D。','知道了')
+help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>第二章自动切换，单指上下滑，松手悬停。<br>星星从中线散开，高音往上，低音往下。<br>键盘可用 ← → 或 A D。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -946,7 +934,7 @@ function judge(){
   if(delta>(n.turnDir?.18:.11))break
   const twin=!!n.turnDir
   const tolerance=n.beat>=128?.84:(twin?1.42:1.04)
-  if(Math.abs(n.y-y)<tolerance&&(!twin||holding))contact=next
+  if(Math.abs(n.y-y)<tolerance&&(!twin||holding||sliding))contact=next
   if(delta>.035)break
   const hit=contact===next
   if(!hit&&delta>-.085)break
@@ -976,7 +964,7 @@ function judge(){
 }
 function flight(){
  time=playTime()
- if(freeGlide()&&slidePower.hidden){showPower();activateSlide()}
+ if(freeGlide()&&!sliding)enterGlide()
  flushPending(time)
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
@@ -1010,7 +998,7 @@ function flight(){
  const turnSoon=upcoming?.turnDir&&upcoming.beat<128&&upcoming.at-time<.8
  let label=''
  if(freeGlide()){
-  if(time<encoreAt)label='准备滑动 · 高音上，低音下'
+  if(time<encoreAt)label='单指滑动 · 高音上，低音下'
   else if(upcoming?.turnDir&&upcoming.at-time<.3)label='双星 · 稳住'
  }else if(turnSoon){
   const aligned=Math.abs(upcoming.y-y)<1.42

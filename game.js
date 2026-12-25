@@ -193,7 +193,7 @@ function caption(){
 
 }
 function begin(){
- initAudio();clearControls();impactAt=-Infinity;controls.hidden=false
+ initAudio();clearControls();sliding=false;resetDrag();impactAt=-Infinity;controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
  twins=rebound=0;turnHint=null;hint.hidden=true
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
@@ -255,7 +255,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>第二章可双按后松开一指，也可直接滑。<br>星星从中线散开，高音往上，低音往下。<br>键盘可用 ← → 或 A D。','知道了')
+help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>第二章自动切换，单指上下滑，松手悬停。<br>星星从中线散开，高音往上，低音往下。<br>键盘可用 ← → 或 A D。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -279,7 +279,7 @@ function judge(){
   if(delta>(n.turnDir?.18:.11))break
   const twin=!!n.turnDir
   const tolerance=n.beat>=128?.84:(twin?1.42:1.04)
-  if(Math.abs(n.y-y)<tolerance&&(!twin||holding))contact=next
+  if(Math.abs(n.y-y)<tolerance&&(!twin||holding||sliding))contact=next
   if(delta>.035)break
   const hit=contact===next
   if(!hit&&delta>-.085)break
@@ -309,7 +309,7 @@ function judge(){
 }
 function flight(){
  time=playTime()
- if(freeGlide()&&slidePower.hidden){showPower();activateSlide()}
+ if(freeGlide()&&!sliding)enterGlide()
  flushPending(time)
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
@@ -343,7 +343,7 @@ function flight(){
  const turnSoon=upcoming?.turnDir&&upcoming.beat<128&&upcoming.at-time<.8
  let label=''
  if(freeGlide()){
-  if(time<encoreAt)label='准备滑动 · 高音上，低音下'
+  if(time<encoreAt)label='单指滑动 · 高音上，低音下'
   else if(upcoming?.turnDir&&upcoming.at-time<.3)label='双星 · 稳住'
  }else if(turnSoon){
   const aligned=Math.abs(upcoming.y-y)<1.42
