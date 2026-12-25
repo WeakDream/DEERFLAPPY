@@ -123,6 +123,12 @@ let twins=0,turnHint=null,rebound=0
 const slideMax=10
 let slideCharge=0
 function showPower(){
+ if(freeGlide()){
+  slidePower.classList.remove('ending')
+  slidePower.classList.add('ready')
+  slidePower.textContent='↕ 单指滑动 ∞'
+  return
+ }
  if(sliding){slidePower.classList.add('ready');return}
  slidePower.classList.remove('ending')
  slidePower.textContent=slideCharge===slideMax?'双按滑动':'↕ '+slideCharge+' / '+slideMax
@@ -169,6 +175,44 @@ function resize(){
  if(state!=='home')sizeHero()
  panels()
 }
+let impactAt=-Infinity,impactPower=0
+const shockwaves=[0xfff4be,0x78fff6].map(color=>{
+ const ring=new T.Mesh(new T.RingGeometry(.93,1,64),
+  new T.MeshBasicMaterial({color,transparent:true,depthWrite:false}))
+ ring.visible=false;scene.add(ring);return ring
+})
+function brakeImpact(speed){
+ impactPower=.82+.38*Math.min(1,speed/(speedStep*3))
+ impactAt=songClock()
+ for(const dir of [-1,1])burst(hero.position.x,y+dir*.39,17)
+ brakeSound(impactPower)
+ holdSound(true)
+ if(!muted)navigator.vibrate?.(16)
+}
+function animateBrake(){
+ const age=songClock()-impactAt
+ const squeeze=age<.28?Math.sin((age-.018)*43)*Math.exp(-age*12)*impactPower:0
+ sizeHero()
+ hero.scale.y*=1-.39*squeeze
+ hero.scale.x*=1+.23*squeeze
+ shockwaves.forEach((ring,i)=>{
+  const u=(age-.025-i*.043)/.24
+  ring.visible=u>=0&&u<1
+  if(!ring.visible)return
+  const radius=hero.scale.x*(1.6+5*(1-(1-u)**2))*impactPower
+  ring.position.set(hero.position.x,y,.9)
+  ring.scale.set(radius,radius*(i?.35:.87),1)
+  ring.material.opacity=(1-u)**2
+ })
+ braces.forEach((t,i)=>{
+  if(!holding&&age>=.2){t.visible=false;return}
+  placeTree(t,i?-1:1,time)
+  const retreat=holding?0:Math.max(0,(age-.095)/.105)**2*14
+  const gap=1.6*Math.max(0,1-age/.045)**2+retreat+.12+.028*Math.sin(elapsed*5)
+  t.position.y-=t.userData.dir*(gap-.46*squeeze)
+  t.scale.x*=1+.32*squeeze
+ })
+}
 function sizeHero(){
  hero.scale.setScalar(Math.min(.37,span*.048))
  hero.position.x=-span*.215
@@ -182,16 +226,22 @@ function caption(){
  world=route[passage].part;backdrop(world);captionAt=time
  cin.hidden=false
  const replay=time>=encoreAt,launch=route[passage].beat===128
+ if(launch){
+  slideCharge=0
+  if(sliding)slideEnd=Infinity
+  else activateSlide()
+  showPower()
+ }
  if(launch||passage===0){
   if(ctx)echo.delayTime.setValueAtTime((replay?fastBeat:beatLength)/2,ctx.currentTime)
  }
  const label=launch?'ENCORE　·　192 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
- cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?(sliding?'高潮 · 滑动中':'高潮 · 加速重奏'):planet.textContent+' · '+instrument.textContent)
+ cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'高潮 · 单指自由滑动':planet.textContent+' · '+instrument.textContent)
  track.textContent=replay?'♫　高潮　192 BPM':'♫　首遍　138 BPM'
 
 }
 function begin(){
- initAudio();clearControls();slowStart=null;slowCue.hidden=true;controls.hidden=false
+ initAudio();clearControls();impactAt=-Infinity;slowStart=null;slowCue.hidden=true;controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
  slideCharge=twins=rebound=0;turnHint=null;hint.hidden=true;slidePower.hidden=false
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
@@ -254,7 +304,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>两遍都能滑，10 连击后双按激活 6 秒。<br>松开一指继续滑，全部松开结束。<br>键盘可用 ← → 或 A D。','知道了')
+help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>首遍 10 连击后双按，单指可滑 6 秒。<br>高潮全程单指上下滑，随时松手再滑。<br>键盘可用 ← → 或 A D。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -292,7 +342,7 @@ function judge(){
   if(hit){
    if(twin)twins++
    const wasReady=slideCharge===slideMax
-   if(!sliding)slideCharge=Math.min(slideMax,slideCharge+1)
+   if(!freeGlide()&&!sliding)slideCharge=Math.min(slideMax,slideCharge+1)
    if(!wasReady&&slideCharge===slideMax){
     activateSlide()
     slidePower.animate([{transform:"scale(1.18)"},{transform:"scale(1)"}],350)
@@ -333,13 +383,8 @@ function flight(){
  deer.position.y=.34-.14*kick
  head.rotation.z+=.13*kick
  face.rotation.z+=.105*kick
- if(holding){
-  hero.rotation.z=0
-  braces.forEach((t,i)=>{
-   placeTree(t,i?-1:1,time)
-   t.position.y-=t.userData.dir*(.12+.028*Math.sin(elapsed*5))
-  })
- }
+ if(holding)hero.rotation.z=0
+ animateBrake()
  if(outOfFrame()){finish(false);return}
  if(time>=duration){finish(true);return}
  if(time<-.12&&!motion){
@@ -354,13 +399,13 @@ function flight(){
  let label=''
  if(turnSoon){
   const aligned=Math.abs(upcoming.y-y)<1.42
-  if(aligned)label=sliding?'对准双星 · 稳住':holding?'对准双星 · 保持双按':'青色双星 · 双按急停'
-  else if(sliding)label=upcoming.y>y?'向上滑至双星 ↑':'向下滑至双星 ↓'
+  if(aligned)label=sliding?'对准双星 · 稳住':holding?'对准双星 · 保持双按':freeGlide()?'滑动稳住 · 接双星':'青色双星 · 双按急停'
+  else if(sliding||freeGlide())label=upcoming.y>y?'向上滑至双星 ↑':'向下滑至双星 ↓'
   else label='靠近双星再急停'
  }
  else if(turnHint&&time<turnHint.until){
   const up=turnHint.dir>0
-  label=sliding?(up?'向上滑 ↑':'向下滑 ↓'):(holding?'松开 · ':'')+(up?'点左侧 ↑':'点右侧 ↓')+(rebound?' ×2':'')
+  label=sliding||freeGlide()?(up?'向上滑 ↑':'向下滑 ↓'):(holding?'松开 · ':'')+(up?'点左侧 ↑':'点右侧 ↓')+(rebound?' ×2':'')
  }else if(shift)label='转调  ·  '+keyNames[Math.floor(shift.beat/32)]+' → '+shift.key
  hint.hidden=!label
  if(hint.textContent!==label)hint.textContent=label

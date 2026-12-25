@@ -1,16 +1,18 @@
 // Keep each finger assigned to its starting half, even if it slips across center.
 const pressed=new Map(),fingers=new Map()
-// Two sides start the reward. During it, one or two fingers can steer.
+// The encore lets one finger start a glide without spending a reward.
+const freeGlide=()=>time>=encoreAt
 let dragStart=null,sliding=false,slideEnd=0
 const slideSeconds=6
 function endSlide(){
  if(!sliding)return
  sliding=false
  resetDrag();showPower()
- slideTransition(false)
+ if(!freeGlide())slideTransition(false)
  if(holding&&new Set(pressed.values()).size<2)setHold(false)
 }
 function updateSlide(){
+ if(freeGlide())return
  if(!sliding)return
  const left=slideEnd-songClock()
  if(left<=0){endSlide();return}
@@ -20,14 +22,15 @@ function updateSlide(){
 }
 // Check both when a hold starts and when its hit fills the meter.
 function activateSlide(){
- if(!holding||sliding||fingers.size!==2||slideCharge<slideMax)return
+ if(!holding||sliding||!fingers.size)return
+ if(!freeGlide()&&(fingers.size!==2||slideCharge<slideMax))return
  slideCharge=0
  rebound=0
- slideEnd=songClock()+slideSeconds
+ slideEnd=freeGlide()?Infinity:songClock()+slideSeconds
  sliding=true
  resetDrag()
  updateSlide()
- slideTransition(true)
+ if(!freeGlide())slideTransition(true)
  showPower()
 }
 function midpoint(){
@@ -43,8 +46,13 @@ function resetDrag(){
 }
 function slideFinger(e){
  if(!fingers.has(e.pointerId))return
+ if(freeGlide()&&!sliding&&state==='run'){
+  if(!holding&&Math.abs(e.clientY-fingers.get(e.pointerId))<5)return
+  if(holding)activateSlide()
+  else setHold(true,playTime(),true)
+ }
  fingers.set(e.pointerId,e.clientY)
- if(sliding&&songClock()>=slideEnd)endSlide()
+ if(sliding&&!freeGlide()&&songClock()>=slideEnd)endSlide()
  if(!sliding||!holding||!dragStart||state!=='run')return
  const delta=dragStart.center-midpoint()
  const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
@@ -59,21 +67,22 @@ function renderControls(){
  downPad.classList.toggle('lit',dirs.has(-1))
  lockLabel.hidden=!holding
 }
-function setHold(active,at){
+function setHold(active,at,soft=false){
  if(active===holding)return
  if(active)pending=null
  holding=active
  if(active){
+  const speed=Math.abs(velocityAt(at))
   y=heightAt(at)
   motion={from:y,at,steps:0,dir:0}
   activateSlide()
   pool.forEach(t=>t.visible=false)
-  burst(hero.position.x,y,18)
+  if(!soft)brakeImpact(speed)
  }else{
   endSlide()
-  braces.forEach(t=>t.visible=false)
+  holdSound(false)
  }
- resetDrag();holdSound(active);renderControls()
+ resetDrag();renderControls()
 }
 function clearControls(){
  fingers.clear();pressed.clear();pending=null;setHold(false);renderControls()
@@ -81,8 +90,9 @@ function clearControls(){
 // A short chord window prevents the earlier finger from nudging the player.
 // Backdate a single impulse to the actual touch, including a quick tap.
 function flushPending(now,force=false){
+ if(pending?.touch&&freeGlide()&&!force)return
  if(pending&&(force||now-pending.at>=.05)){
-  push(pending.dir,pending.at)
+  push(pending.dir,pending.touch&&freeGlide()?now:pending.at)
   pending=null
  }
 }
@@ -90,12 +100,16 @@ function press(id,dir){
  if(state!=='run'||pressed.has(id))return
  const at=playTime()
  flushPending(at)
+ const wasDual=new Set(pressed.values()).size===2
  pressed.set(id,dir)
- if(sliding){renderControls();return}
+ if(sliding){
+  if(!wasDual&&new Set(pressed.values()).size===2)brakeImpact(0)
+  renderControls();return
+ }
  if(new Set(pressed.values()).size===2)setHold(true,at)
  else{
   flushPending(at,true)
-  pending={id,dir,at}
+  pending={id,dir,at,touch:fingers.has(id)}
  }
  renderControls()
 }

@@ -53,6 +53,20 @@ function strike(dir){
  pluck(now,hz,hz,.072*strength,.165)
  pluck(now,hz*2,hz*2,.016*strength,.092)
 }
+// A short kick, wooden crack and open fifth share the current chord.
+let lastBrake=-Infinity
+function brakeSound(power){
+ if(!ctx||muted)return
+ const t=ctx.currentTime,gap=t-lastBrake
+ if(gap<.085)return
+ lastBrake=lastHit=t
+ const root=rootAtPlayhead(),level=power*Math.min(1,.46+gap*2)
+ pluck(t,340,root,.32*level,.15)
+ pluck(t,560,root*2,.16*level,.085,'triangle')
+ tapSound(t,.25*level)
+ pluck(t+.026,root*6,root*6,.085*level,.21)
+ pluck(t+.039,root*8,root*8,.048*level,.23)
+}
 function holdSound(active){
  if(!ctx)return
  if(!holdGain){
@@ -68,10 +82,7 @@ function holdSound(active){
  holdGain.gain.setTargetAtTime(active?.021:0,t,active?.045:.033)
  if(active){
   tuneHold(rootAtPlayhead(),t)
-  if(!muted&&t-lastHit>.1){
-   tapSound(t,.06)
-   lastHit=t
-  }
+
  }
 }
 function tuneHold(root,t){
