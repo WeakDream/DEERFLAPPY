@@ -3,7 +3,7 @@ cam.position.z=30
 scene.add(new T.HemisphereLight(0xfff4eb,0xa6baff,1.75))
 for(let [x,y,z,col,i] of [[-5,7,4,0xffdfba,2.1],[4,5,-4,0xffebb2,3]]){
  let light=new T.DirectionalLight(col,i);light.position.set(x,y,z);scene.add(light)}
-let mats={},sphere=new T.SphereGeometry(1,28,18),cone=new T.ConeGeometry(1,1,16)
+let mats={},sphere=new T.SphereGeometry(1,18,12),cone=new T.ConeGeometry(1,1,16)
 function add(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
 function group(p,x,y,z){return add(p,new T.Group(),x,y,z)}
 function ball(p,col,x,y,z,w,h=w,d=w,geo=sphere){
@@ -73,73 +73,189 @@ function tree(){
  ball(t,i%2?'#006653':mint,0,y,0,w,1.36,w,cone)
  ball(t,white,0,y+.18,0,w*.78,1.07,w*.78,cone)
  for(let k=-1;k<=1;k++)ball(t,[red,gold,'!#ffff97'][(i+k+1)%3],w*k*.61,y-.48,w*(k?.59:.86),.09)}
- ball(t,'#045546',0,-12,0,.83,16,.83,new T.CylinderGeometry(1,1,1,12))
- return t}
-let demo=roots(),pool=Array.from({length:16},(_,i)=>i%2?tree():roots()),items=Array.from({length:12},()=>star(scene,0,0,.34))
+ return t
+}
+const demo=tree(),pool=Array.from({length:8},tree)
+const items=Array.from({length:12},()=>{
+ const item=group(scene)
+ const outline=ball(item,'!#8b462b',0,0,-.11,.389,.389,.3,starGeo)
+ const body=star(item,0,0,.335)
+ const ring=ball(item,'!#fff6ba',0,0,-.15,1,1,1,new T.RingGeometry(.44,.47,32))
+ item.userData={ring,body};return item
+})
 let flakes=new Float32Array(450*3)
 for(let i=0;i<flakes.length;i+=3){flakes[i]=Math.random()*48-24;flakes[i+1]=Math.random()*12-6;flakes[i+2]=-4}
 let snow=new T.BufferGeometry();snow.setAttribute('position',new T.BufferAttribute(flakes,3));scene.add(new T.Points(snow,new T.PointsMaterial({size:.038,color:0xffffff,transparent:true,opacity:.72})))
-let world=0,span,state='home',speed,y,v,time,points,idx,elapsed=0,beat=0,muted=false,ctx,bestValue=0
-try{bestValue=+localStorage.orbitBest||0}catch{}
+let world=0,passage=0,span,state='home',time=-lead,elapsed=0,muted=false,bestValue=0
+let points=0,combo=0,longest=0,next=0,tick=-4,idx=0,anchor=0,captionAt=0
+let y=0,motion=null,contact=-1
+const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
+try{bestValue=+localStorage.jingleBest||0}catch{}
 function resize(){
  backdrop(world);span=W/H*12;cam.left=-span/2;cam.right=span/2;cam.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(W,H,false)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,2200/W));renderer.setSize(W,H,false)
+ if(state!=='home')sizeHero()
+ panels()
 }
-resize();window.onresize=resize
-const melody=[4,4,4,4,4,4,4,7,0,2,4]
-const dots=melody.map(()=>track.appendChild(document.createElement('em')))
-function reset(){
- pool.concat(items).forEach(o=>o.visible=false)
- best.textContent='★　最佳 '+bestValue;demo.visible=home.hidden===false
+function sizeHero(){
+ hero.scale.setScalar(Math.min(.37,span*.048))
+ hero.position.x=-span*.215
 }
-reset()
-function enter(){
- backdrop(world);time=0;y=v=0;reset();state='intro';cin.hidden=false
- cin.innerHTML='<div><small>—　ORBIT　0'+(world+1)+'　—</small>'+planet.textContent+'<small>'+gravity.textContent+ '　·　'+['标准重力','低重力','反向重力','强重力'][world]+'</small><small>'+['冰晶铃 · 空间混响','电子合成器 · 回声','京胡与锣鼓 · 滑音','木琴与手鼓 · 短混响'][world]+'</small></div>'
- items.forEach((o,i)=>{o.position.x=span*.32+i*Math.min(3.5,span*.38);o.position.y=Math.sin(i*1.19+world)*2.65;o.visible=true})
+function hud(){
+ score.innerHTML='★ '+points+' / '+song.length+'<span>'+combo+' 连击</span>'
+ best.textContent='★　最佳 '+bestValue
+}
+function caption(){
+ world=route[passage].part;backdrop(world);captionAt=time
+ cin.hidden=false
+ cin.innerHTML='<small>—　'+(passage>=4?'FINALE':'ORBIT　0'+(world+1))+'　—</small>'+planet.textContent+' · '+instrument.textContent
+ track.textContent='♫　'+(passage>=4?'尾声':passage>=2?'副歌':'主歌')+'　'+(passage%4+1)+' / 4'
 }
 function begin(){
- world=points=idx=beat=0;dots.forEach(o=>o.className='')
- home.hidden=true;pause.hidden=score.hidden=false;score.textContent='★ 0';enter()
+ initAudio()
+ passage=world=points=idx=next=combo=longest=y=0
+ motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
+ for(const o of [...pool,...items,...sparks,demo])o.visible=false
+ home.hidden=true;meter.hidden=pause.hidden=score.hidden=false
+ hero.position.y=hero.rotation.z=0;sizeHero();hud();caption()
 }
 start.onclick=begin
+
+// Analytic drag keeps impulses consistent across frame rates and rapid taps.
+// No position targets or gravity. Opposite impulses first cancel momentum.
+const drag=5.85,impulse=stepHeight*drag
+function velocityAt(t){
+ return motion?motion.velocity*Math.exp(-drag*Math.max(0,t-motion.at)):0
+}
+function heightAt(t){
+ return motion?motion.from+(motion.velocity-velocityAt(t))/drag:0
+}
 function push(dir){
  if(state!=='run')return
- let t=pool[(idx++%8)*2+(dir<0?1:0)];t.visible=true;t.rotation.z=dir>0?0:pi;t.scale.setScalar(Math.min(1,span*.1))
- t.position.set(hero.position.x,y-dir*(hero.scale.x*1.52+.02),-.4)
- t.userData={age:0,dir,target:t.position.y};v=dir*5.9;burst(t.position.x,t.position.y,18);note(dir)
+ const at=songClock()-anchor
+ y=heightAt(at)
+ const velocity=T.MathUtils.clamp(velocityAt(at)+dir*impulse,-38,38)
+ motion={from:y,at,velocity,dir}
+ const t=pool[idx++%pool.length]
+ t.visible=true;t.rotation.z=dir>0?0:pi;t.scale.setScalar(Math.min(1,span*.103))
+ t.position.set(hero.position.x,y-dir*hero.scale.x*1.58,-.45)
+ t.userData={at,dir,base:t.position.y}
+ burst(t.position.x,t.position.y,14);strike()
 }
-window.onpointerdown=e=>{if(!e.target.closest('button,dialog'))push(e.clientY<H/2?-1:1)}
-sound.onclick=()=>{muted=!muted;if(ctx){if(muted)ctx.suspend();else ctx.resume()};waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')}
+window.onpointerdown=e=>{if(!e.target.closest('button,dialog')&&e.button===0)push(e.clientY<H/2?-1:1)}
+sound.onclick=()=>{
+ muted=!muted
+ if(ctx)output.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.012)
+ waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')
+}
 function show(title,msg,label,action){
- let old=state;state='paused';heading.textContent=title;info.innerHTML=msg;ok.textContent=label;modal.showModal()
- ok.onclick=()=>{modal.close();state=old;action?.()}}
+ const old=state
+ if(old==='run')ctx?.suspend()
+ state='paused';heading.textContent=title;info.innerHTML=msg;ok.textContent=label;modal.showModal()
+ ok.onclick=()=>{
+  modal.close();state=old
+  if(old==='run'){ctx?.resume();anchor=songClock()-time}
+  action?.()
+ }
+}
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('飞行指南','点击上半屏召唤倒挂树，高音下压。<br>点击下半屏召唤倒置树根，低音上托。<br>也可用 ↓ 下压、↑ 上升。<br>收集金星，每 16 秒切换星球和音色。<br>完全飞出画面上沿或下沿才会失败。','知道了')
-pause.onclick=()=>show('飞行暂停','已收集 '+points+' 颗金星','继续飞行')
-window.onkeydown=e=>{if(e.repeat||modal.open)return
+help.onclick=()=>show('星星就是音符','点上半屏下压，点下半屏上托。<br>也可按 ↓ 和 ↑。连点不断加速，<br>反向点能刹车，松手后滑行减速。<br>漏星会跑调，连推可能飞出画面。<br>完整飞出上沿或下沿才会失败。','知道了')
+pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
+window.onkeydown=e=>{
+ if(e.repeat||modal.open)return
  if(e.key==='Escape'&&state==='run')pause.click()
- if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();push(e.key==='ArrowUp'?1:-1)}}
+ if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();push(e.key==='ArrowUp'?1:-1)}
+}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
-function outOfFrame(z){
+function outOfFrame(){
  if(Math.abs(y)<6)return false
- hero.position.y=y;hero.rotation.z=Math.max(-.38,Math.min(.38,v*.044))
  bounds.setFromObject(hero,true)
  return bounds.min.y>6||bounds.max.y< -6
 }
-function finish(){
- bestValue=Math.max(bestValue,points);try{localStorage.orbitBest=bestValue}catch{}
- best.textContent='★　最佳 '+bestValue
- show(y>0?'飞出了画面上沿':'掉出了画面下沿',planet.textContent+'　·　收集 '+points+' 颗金星<br>最佳纪录　'+bestValue,'再飞一次',begin)}
-
+function finish(clear){
+ state='ended'
+ bestValue=Math.max(bestValue,points);try{localStorage.jingleBest=bestValue}catch{}
+ hud();cue.hidden=cin.hidden=true
+ let title=clear?(points===song.length?'完美演奏！':'曲终 · 圣诞快乐'):(y>0?'飞出了画面上沿':'掉出了画面下沿')
+ show(title,'《铃儿响叮当》<br>命中 '+points+' / '+song.length+'　·　跑调 '+(next-points)+' 次<br>最长连击 '+longest+'　·　最佳 '+bestValue,'再奏一次',begin)
+}
+function judge(){
+ // Remember contact near the leading edge. Play at the scheduled beat,
+ // with a short grace period for late catches.
+ while(next<song.length){
+  const n=song[next],delta=n.at-time
+  if(delta>.11)break
+  if(Math.abs(n.y-y)<1.04)contact=next
+  if(delta>.035)break
+  const hit=contact===next
+  if(!hit&&delta>-.085)break
+  note(n,hit,Math.max(songClock(),anchor+n.at))
+  if(hit){
+   points++;combo++;longest=Math.max(longest,combo)
+   burst(hero.position.x,n.y,22)
+  }else{
+   combo=0
+   burst(hero.position.x,n.y,9,true)
+  }
+  next++;hud()
+  if(!hit||combo%10===0){
+   cue.textContent=hit?combo+' 连击！':'跑调啦 ↘'
+   cue.style.color=hit?'#fff1a9':'#ffd6dd';cue.hidden=false;cue.until=time+.43
+  }
+ }
+}
+function flight(){
+ time=songClock()-anchor
+ const section=passageAt(time)
+ if(section!==passage){passage=section;caption()}
+ const age=time-captionAt
+ cin.style.opacity=Math.min(1,Math.max(0,((passage>=4?1.32:2.15)-age)*3))
+ cin.hidden=+cin.style.opacity===0
+ fill.style.transform='scaleX('+Math.max(0,Math.min(1,time/duration))+')'
+ while(tick<128&&tick*beatLength<time+.09){
+  pulse(tick,Math.max(songClock(),anchor+tick*beatLength));tick++
+ }
+ y=heightAt(time);hero.position.y=y
+ const kick=motion?Math.max(0,1-(time-motion.at)/.18)*motion.dir:0
+ const v=velocityAt(time)
+ hero.rotation.z=.34*Math.tanh(v*.077)+kick*.105+.022*Math.sin(elapsed*4)
+ deer.rotation.z=-.12*kick
+ deer.position.y=.34-.14*kick
+ head.rotation.z+=.13*kick
+ face.rotation.z+=.105*kick
+ if(outOfFrame()){finish(false);return}
+ if(time>=duration){finish(true);return}
+ if(time<-.12&&!motion){
+  cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点下屏 ↑　'+Math.ceil(-time/beatLength)
+ }else if(Math.abs(y)>4.95){
+  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点上屏 ↓':'点下屏 ↑'
+ }else if(!cue.until||time>cue.until)cue.hidden=true
+ judge()
+ const speed=span*(mobile?.44:.32)
+ for(let t of pool)if(t.visible){
+  const u=t.userData,a=time-u.at
+  t.position.x=hero.position.x-Math.max(0,a-.045)*speed*1.15
+  t.position.y=u.base+u.dir*(Math.min(.5,a*10)-Math.max(0,1-a*28)**2*5-Math.max(0,a-.25)*17)
+  if(a>.98||t.position.x<-span/2-1.6)t.visible=false
+ }
+ items.forEach((o,i)=>{
+  const n=song[next+i]
+  if(!n||(n.at-time)*speed>span*.715+.55){o.visible=false;return}
+  o.visible=true;o.position.set(hero.position.x+(n.at-time)*speed,n.y,.85)
+  o.rotation.z=Math.sin(elapsed*3+n.beat)*.13
+  o.scale.setScalar(Math.min(1,span*.105))
+  o.userData.ring.visible=i===0
+  if(!i)o.userData.ring.scale.setScalar(1.14+.13*Math.cos((n.at-time)*2*pi/beatLength))
+ })
+}
 const sparks=Array.from({length:88},(_,i)=>{
  let o=ball(scene,i%2?'!#ffe067':'!#fff9d2',0,0,0,.04);o.visible=false;return o})
 let cursor=0
-function burst(x,y,count){
+function burst(x,y,count,miss=false){
  for(let i=0;i<count;i++){
  let o=sparks[cursor++%sparks.length],a=Math.random()*pi*2
- o.position.set(x,y,1.4);o.visible=true
+ o.material=miss?mats[red]:mats[i%2?"!#ffe067":"!#fff9d2"];o.position.set(x,y,1.4);o.visible=true
  o.userData={vx:Math.cos(a)*2-1.6,vy:Math.sin(a)*2,life:.3+Math.random()*.36}
  }}
 let last=performance.now()
@@ -159,37 +275,12 @@ function frame(now){
  hero.scale.setScalar(z);hero.position.set(mobile?0:span*.197,(mobile?-2:.24)+.135*Math.sin(a*2),0)
  hero.rotation.z=.113+.036*Math.sin(a*2)
  demo.scale.setScalar(z*1.08);demo.position.set(hero.position.x-.37*z,hero.position.y-2*z,-.7)
- }else{
- let z=Math.min(.39,span*.047);hero.scale.setScalar(z);hero.position.x=-span*.215
- time+=dt
- if(state==='intro'){
- cin.style.opacity=Math.min(1,(2-time)*3)
- if(time>=2){cin.hidden=true;state='run';time=0}
- }else{
- speed=Math.min(5.2,span*.47)
- v-=worlds[world][1]*10*dt;y+=v*dt
- for(let t of pool)if(t.visible){
- let u=t.userData;u.age+=dt;if(u.age>.09)t.position.x-=speed*dt
- t.position.y=u.target+u.dir*Math.min(.35,u.age*5)-u.dir*(Math.max(0,1-u.age*19)**2*6+Math.max(0,u.age-.48)*8)
- if(u.age>2)t.visible=false}
- for(let o of items) {
- o.position.x-=speed*dt;o.rotation.y=a*2+o.position.y
- if(o.position.x<-span/2-1){o.position.x+=items.length*Math.min(3.5,span*.38);o.visible=true}
- if(o.visible&&Math.hypot(o.position.x-hero.position.x,o.position.y-y)<.88){burst(o.position.x,o.position.y,22);o.visible=false;score.textContent='★ '+(++points)}
- }
- if(outOfFrame(z))finish()
- else if(time>=16){world=(world+1)%worlds.length;enter()}
- }
- hero.position.y=y;hero.rotation.z=Math.max(-.38,Math.min(.38,v*.044))
- }
- if(state!=='intro'&&Math.random()<dt*26)burst(hero.position.x-2.25*hero.scale.x,hero.position.y-hero.scale.x*(1+2*hero.rotation.z)+Math.random()*.3,1)
+ }else flight()
+ if(Math.random()<dt*26)burst(hero.position.x-2.25*hero.scale.x,hero.position.y-hero.scale.x*(1+2*hero.rotation.z)+Math.random()*.3,1)
  for(let o of sparks)if(o.visible){
  let u=o.userData;u.life-=dt;o.visible=u.life>0
  o.position.x+=dt*u.vx;o.position.y+=dt*u.vy;o.scale.setScalar(u.life*.099)}
  panels();renderer.render(scene,cam)
 }
+resize();window.onresize=resize;hud();pool.concat(items).forEach(o=>o.visible=false)
 requestAnimationFrame(frame)
-
-
-
-

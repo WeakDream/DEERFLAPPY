@@ -10,7 +10,7 @@ header,footer{position:fixed;left:4%;right:4%;display:flex;align-items:center;ju
 nav{display:flex;gap:10px}svg{width:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #place{background:#101637aa;padding:6px 12px;border-radius:30px;display:flex;align-items:center;gap:12px;font-size:17px}#place i{width:30px;height:30px;background:linear-gradient(150deg,#fff8aa,#ff9475 65%,#b64675);border-radius:50%;transform:rotate(-28deg);margin:0 5px}
 i:after{content:"";display:block;width:44px;height:8px;border:2px solid #ffe9ba;border-top:0;border-radius:50%;margin:10px -9px}
-#gravity{border-left:1px solid #ffffff50;padding-left:12px;color:#a4ebe9;font-size:14px}
+#instrument{border-left:1px solid #ffffff50;padding-left:12px;color:#a4ebe9;font-size:14px}
 main{position:fixed;left:6%;top:49%;transform:translateY(-50%);width:45%;text-align:center}
 small{display:block;letter-spacing:.36em;font:bold clamp(12px,1.25vw,22px) Georgia;color:#ffde8c;letter-spacing:.32em}
 h1{margin:.07em 0 .17em;white-space:nowrap;font-size:min(10vw,19vh);letter-spacing:.006em;transform:rotate(-5deg) skew(-6deg);font-weight:1000;text-shadow:0 .055em #dd9d80,0 .095em #852951,0 .14em .18em #0f123d;-webkit-text-stroke:.028em}
@@ -18,20 +18,33 @@ b{color:#ffda65;text-shadow:0 .055em #ec823a,0 .095em #922d4e,0 .14em .18em #0f1
 p{letter-spacing:.12em;font-size:clamp(13px,1.35vw,24px);margin:2em 0;color:#efffff;text-shadow:0 2px 4px #091449}
 .play{display:inline-flex;justify-content:center;gap:16px;padding:0 2.6em;height:3em;font-size:clamp(18px,1.65vw,32px);letter-spacing:.1em;background:linear-gradient(#ff605d,#e62842);box-shadow:inset 0 3px #ffffff50,0 6px #9d1e3b,0 10px 22px #17113680;border:2px solid #ffbd83}
 #score{position:fixed;top:4%;left:50%;transform:translateX(-50%);padding:4px 16px;background:#101637aa;border-radius:40px;font:bold 30px Georgia}
-#cin{position:fixed;inset:0;pointer-events:none;text-align:center;background:linear-gradient(#07082199,transparent,#07082177);border-block:9vh solid #06091a;display:grid;place-content:center;font-size:clamp(32px,5vw,80px);letter-spacing:.22em;text-shadow:0 3px 12px #000}
-#cin small{margin:20px}#track{display:flex;align-items:center;gap:6px;background:#081733a1;padding:8px 12px;border-radius:30px;color:#ffde83;letter-spacing:.08em}em{width:7px;height:7px;background:#ffffff60;border-radius:50%}em.on{background:#ffdc66;box-shadow:0 0 10px gold}
+#cin{position:fixed;bottom:4%;left:50%;transform:translateX(-50%);width:100%;pointer-events:none;text-align:center;font-size:clamp(18px,3.4vh,34px);letter-spacing:.19em;text-shadow:0 2px 8px #0b123b}
+#cin small{font-size:11px;margin:6px 0;letter-spacing:.3em}
+#meter{height:5px;position:fixed;bottom:0;width:100%;background:#ffffff35}
+#meter:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(25% - 2px),#fff9 calc(25% - 2px) 25%)}
+#fill{height:100%;background:#ffdb79;transform-origin:left;box-shadow:0 0 10px #ffbf40}
+#cue{position:fixed;top:39%;left:28.5%;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;color:#fff3bc;text-shadow:0 2px 6px #16123b;font-size:clamp(13px,2vw,21px)}
+#track{display:flex;align-items:center;gap:6px;background:#081733a1;padding:8px 12px;border-radius:30px;color:#ffde83;letter-spacing:.08em}
 dialog{background:#142049f5;color:ivory;border:1px solid #91dcea66;text-align:center;border-radius:28px;padding:32px;width:min(420px,94%)}dialog::backdrop{background:#06092188;backdrop-filter:blur(5px)}dialog p{font-size:15px;line-height:2;letter-spacing:.02em}
 [hidden]{display:none!important}
-@media(max-aspect-ratio:1/1){main{width:100%;left:0;top:28%}h1{font-size:17vw}p{margin:1.4em 0}header,footer{font-size:12px}button{min-width:36px;height:36px}#place{font-size:13px;gap:7px}#score{top:11%}#track{gap:3px}em{width:4px;height:4px}}
-body:has(#cin:not([hidden])) :is(header,footer,#score){visibility:hidden}</style>
-<canvas id="sky"></canvas><canvas id="view"></canvas>
-<header><div id="place"><i></i><span id="planet"></span><span id="gravity"></span></div><nav>
+@media(max-aspect-ratio:1/1){main{width:100%;left:0;top:28%}h1{font-size:17vw}p{margin:1.4em 0}header,footer{font-size:12px}button{min-width:36px;height:36px}#place{font-size:13px;gap:7px}#score{top:11%}#track{gap:3px}}
+#score{font-size:clamp(16px,2vw,26px);white-space:nowrap;color:#ffdd87}
+#score span{font:600 14px sans-serif;color:white;margin-left:12px}
+#place{white-space:nowrap}
+#sky{overflow:hidden}
+@media(max-width:640px){#instrument{display:none}header{top:2%}#score{top:8%;font-size:17px}#score span{font-size:12px}#cin{bottom:9%}#track{letter-spacing:0}}
+@media(max-height:520px){header{top:1.5%}button:not(.play){min-width:32px;height:32px}#place{padding:2px 12px;font-size:13px}#cin{bottom:1%}footer{bottom:2%}#instrument{display:none}main p{margin:1.25em 0}#score{top:2%}}
+@media(max-width:800px){body:has(#cin:not([hidden])) footer{visibility:hidden}}</style>
+<div id="sky"></div><canvas id="view"></canvas>
+<header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
-<button id="help" aria-label="玩法">？</button><button id="pause" hidden>Ⅱ</button></nav></header>
-<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>上屏 · 高音下压　　下屏 · 低音上托</p><button class="play" id="start">▶　开始飞行</button></main>
+<button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
+<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>上屏下压　·　下屏上托　·　连点加速</p><button class="play" id="start">▶　开始飞行</button></main>
 <div id="score" hidden></div>
-<footer><div id="best"></div><div id="track">♫　Jingle Bells　</div></footer>
+<footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
+<div id="meter" hidden><div id="fill"></div></div>
+<div id="cue" hidden></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
 <script>
 console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
@@ -44,14 +57,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
 </script><script>
 const worlds=[
-['极光星',1,'#0b1036','#254581','#65d6d3','#52ffdb','#ffca84','#d25b82'],
-['蜜糖星',.55,'#230d48','#853e88','#ffac80','#ff85ba','#ffffbc','#f78e45'],
-['冰镜星',-.72,'#091f47','#115f85','#83e6ff','#56e6fd','#c6ffff','#5371df'],
-['暮火星',1.35,'#220e37','#8a3059','#ff825e','#ffa959','#ffe885','#ee414d']]
+['极光星','冰晶铃','#0b1036','#254581','#65d6d3','#52ffdb','#ffca84','#d25b82'],
+['蜜糖星','合成器','#230d48','#853e88','#ffac80','#ff85ba','#ffffbc','#f78e45'],
+['冰镜星','京胡锣鼓','#091f47','#115f85','#83e6ff','#56e6fd','#c6ffff','#5371df'],
+['暮火星','木琴手鼓','#220e37','#8a3059','#ff825e','#ffa959','#ffe885','#ee414d']]
 const pi=Math.PI
 let W,H,mobile
 function paint(c,n){ let seed=483+n*731,rand=()=> (seed=seed*16807%2147483647)/2147483647
- let [name,g,a,b,e,f,l,r]=worlds[n]
+ let [name,instrument,a,b,e,f,l,r]=worlds[n]
  function grad(y,h,...colors){let t=c.createLinearGradient(0,y,0,h);colors.forEach((x,i)=>t.addColorStop(i/(colors.length-1),x));return t}
  function circle(x,y,R,color){c.fillStyle=color;c.beginPath();c.arc(x,y,R,0,2*pi);c.fill()}
  function poly(color,...p){c.fillStyle=color;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.fill()}
@@ -104,54 +117,62 @@ function paint(c,n){ let seed=483+n*731,rand=()=> (seed=seed*16807%2147483647)/2
  c.fillStyle=grad(.88*H,H,'#09163800','#091638');c.fillRect(0,.88*H,W,H)
 }
 
-
-
 </script><script>
-const layers=[],screenCtx=sky.getContext('2d')
-let lastPanel=''
+// The same route drives the music and the wipe crossing the flight line.
+const layers=[]
+let lastLayout=''
 function backdrop(n){
  if(!layers.length||innerWidth!==W||innerHeight!==H){
- W=innerWidth;H=innerHeight;mobile=W<=H
- let d=Math.min(devicePixelRatio,1.5,2000/W)
- sky.width=W*d;sky.height=H*d;screenCtx.setTransform(d,0,0,d,0,0)
- worlds.forEach((_,i)=>{
- let layer=document.createElement('canvas');layer.width=sky.width;layer.height=sky.height
- let c=layer.getContext('2d');c.scale(d,d);paint(c,i);layers[i]=layer})
+  W=innerWidth;H=innerHeight;mobile=W<=H
+  const d=Math.min(devicePixelRatio,1.5,1920/W,1600/H)
+  sky.replaceChildren()
+  worlds.forEach((_,i)=>{
+   const p=document.createElement('canvas')
+   p.width=W*d;p.height=H*d
+   const c=p.getContext('2d');c.scale(d,d);paint(c,i)
+   sky.appendChild(p);layers[i]=p
+  })
+  lastLayout=''
  }
- let [name,g,,,,,l,r]=worlds[n]
- planet.textContent=name;gravity.textContent=(g<0?'↑ ':'↓ ')+Math.abs(g).toFixed(2)+' G'
- document.querySelector('#place i').style.background='linear-gradient(150deg,'+l+','+r+')'
- lastPanel=''
+ planet.textContent=worlds[n][0];instrument.textContent=worlds[n][1]
+ document.querySelector('#place i').style.background='linear-gradient(150deg,'+worlds[n][6]+','+worlds[n][7]+')'
 }
-function panels(){if(state==='paused')return
- let homeMode=state==='home',progress=state==='run'?time/16:0
- let key=state+world+':'+Math.floor(progress*W)
- if(key===lastPanel)return
- lastPanel=key
- let c=screenCtx,w=W*(homeMode?.365:.405),slant=W*(mobile?.048:.076)
- let origin=homeMode?W*.31:W*.285-progress*w
- for(let i=-2;i<=3;i++){
- let x=origin+i*w,n=(world+i+4)%4
- if(x+w+slant<0||x-slant>W)continue
- c.save();c.beginPath()
- c.moveTo(x+slant-1,0);c.lineTo(x+w+slant+1,0);c.lineTo(x+w-slant+1,H);c.lineTo(x-slant-1,H);c.closePath();c.clip()
- c.drawImage(layers[n],x+w/2-W/2,0,W,H)
- c.beginPath();c.moveTo(x+slant,0);c.lineTo(x-slant,H)
- c.strokeStyle='#cffaffaa';c.lineWidth=2;c.stroke();c.restore()
+function panels(){
+ const homeMode=state==='home',slant=mobile?.043:.064
+ // A short wipe between solos, then long, parallel bands for the coda.
+ const lines=route.slice(1).map((r,i)=>.285+(r.at-time)*(i<3?1.6:.43/(4*beatLength)))
+ const key=homeMode?'home':lines.map(x=>Math.min(1.1,Math.max(-.1,x)).toFixed(4)).join()
+ if(lastLayout===key)return
+ lastLayout=key
+ for(const p of layers)p.hidden=true
+ function slice(n,left,right,offset){
+  if(left>1+slant||right<-slant)return
+  let p=layers[n]
+  p.hidden=false
+  p.style.transform='translateX('+offset*100+'%)'
+  left=(left-offset)*100-.08;right=(right-offset)*100+.08
+  const a=slant*100
+  p.style.clipPath='polygon('+(left+a)+'% 0,'+(right+a)+'% 0,'+(right-a)+'% 100%,'+(left-a)+'% 100%)'
+ }
+ if(homeMode){
+  slice(3,-1,.31,-.37);slice(0,.31,.675,-.0075);slice(1,.675,2,.3575)
+ }else{
+  route.forEach((r,i)=>slice(r.part,lines[i-1]??-1,lines[i]??2,0))
  }
 }
-
 
 </script><script>
-// Both registers share a melody cursor. Create the audio graph on the first gesture.
-let master,echo,room,noise
+let ctx,output,master,echo,room,noise
 function initAudio(){
- ctx=new AudioContext()
+ if(!window.AudioContext)return
+ if(ctx){ctx.resume();return}
+ ctx=new AudioContext({latencyHint:'interactive'})
  master=ctx.createDynamicsCompressor()
  master.threshold.value=-14; master.ratio.value=5
- master.connect(ctx.destination)
- echo=ctx.createDelay();echo.delayTime.value=.185
- let feedback=ctx.createGain();feedback.gain.value=.32
+ output=ctx.createGain();output.gain.value=muted?0:1
+ master.connect(output).connect(ctx.destination)
+ echo=ctx.createDelay();echo.delayTime.value=beatLength/2
+ let feedback=ctx.createGain();feedback.gain.value=.22
  echo.connect(feedback);feedback.connect(echo);echo.connect(master)
  room=ctx.createConvolver()
  let impulse=ctx.createBuffer(2,ctx.sampleRate*1.25,ctx.sampleRate)
@@ -162,19 +183,56 @@ function initAudio(){
  noise=ctx.createBuffer(1,ctx.sampleRate*.12,ctx.sampleRate)
  let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
 }
-function note(dir){
- dots.forEach((o,i)=>o.className=i===beat?'on':'')
- const high=dir<0,accent=[0,3,6,10].includes(beat)
- const hz=(high?523.251:130.813)*2**(melody[beat]/12)
- beat=(beat+1)%melody.length
- if(muted||!window.AudioContext)return
- if(!ctx)initAudio()
- ctx.resume()
- const t=ctx.currentTime,bus=ctx.createGain(),wet=ctx.createGain()
- bus.gain.value=high?.76:1
+
+// Short percussive sounds never move the melody cursor.
+function tapSound(at,level=.08){
+ if(!ctx||muted)return
+ const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain()
+ src.buffer=noise;filter.type='bandpass';filter.frequency.value=2150
+ src.connect(filter).connect(g).connect(master)
+ g.gain.setValueAtTime(level,at);g.gain.exponentialRampToValueAtTime(.0001,at+.09)
+ src.start(at)
+}
+function pluck(at,hz,end,vol,len,type='sine'){
+ const o=ctx.createOscillator(),g=ctx.createGain()
+ o.type=type;o.frequency.setValueAtTime(hz,at);o.frequency.exponentialRampToValueAtTime(end,at+len*.67)
+ g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.008)
+ g.gain.exponentialRampToValueAtTime(.0001,at+len)
+ o.connect(g).connect(master);o.start(at);o.stop(at+len)
+}
+function strike(){
+ if(!ctx||muted)return
+ tapSound(ctx.currentTime,.21);pluck(ctx.currentTime,190,65,.115,.135)
+}
+// Soft pulse and bass outline the meter under the four solo voices.
+const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
+ 87.31,87.31,87.31,116.54,116.54,87.31,130.81,87.31,
+ 87.31,87.31,87.31,87.31,116.54,87.31,130.81,130.81,
+ 87.31,87.31,87.31,87.31,116.54,87.31,130.81,87.31]
+function pulse(i,t){
+ if(!ctx||muted)return
+ tapSound(t,i%2?.13:.06)
+ if(i>=0&&i%2===0){
+  let hz=bass[Math.floor(i/4)]*(i%4===2?1.5:1)
+  pluck(t,hz,hz,.118,.55,'triangle')
+ }
+}
+function note(n,hit,t){
+ if(!ctx||muted)return
+ const {hz,part}=n
+ if(!hit){
+  // A short flat "wah" on this beat only.
+  pluck(t,hz*.944,hz*.66,.205,.34,'triangle')
+  pluck(t,hz*.949,hz*.67,.09,.29)
+  return
+ }
+ const accent=n.beat%4===0,sustain=Math.max(.64,Math.min(2.45,n.length/.52))
+ const bus=ctx.createGain(),wet=ctx.createGain()
+ bus.gain.value=[.85,.66,.74,.92][part]
  bus.connect(master);bus.connect(wet)
- wet.gain.value=[.39,.27,.22,.17][world];wet.connect(world===1?echo:room)
+ wet.gain.value=[.29,.19,.18,.15][part];wet.connect(part===1?echo:room)
  function tone(ratio,amp,dur,type='sine',slide=1,vibrato=false){
+ dur*=sustain
  let osc=ctx.createOscillator(),gain=ctx.createGain()
  osc.type=type;osc.frequency.setValueAtTime(hz*ratio*slide,t)
  osc.frequency.exponentialRampToValueAtTime(hz*ratio,t+Math.min(.066,dur*.55))
@@ -184,68 +242,90 @@ function note(dir){
  lfo.connect(depth).connect(osc.detune);lfo.start(t);lfo.stop(t+dur)}
  let node=osc
  if(type==='sawtooth'||type==='square'){
- let filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=world===1?4:1
- filter.frequency.setValueAtTime(Math.min(hz*8,7200),t);filter.frequency.exponentialRampToValueAtTime(hz*(world===1?1.15:2.8),t+dur*.65)
+ let filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=part===1?4:1
+ filter.frequency.setValueAtTime(Math.min(hz*8,7200),t);filter.frequency.exponentialRampToValueAtTime(hz*(part===1?1.15:2.8),t+dur*.65)
  osc.connect(filter);node=filter}
  node.connect(gain).connect(bus)
- gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp,t+.006)
- gain.gain.exponentialRampToValueAtTime(amp*.52,t+dur*.24)
+ gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp,t+.009)
+ gain.gain.exponentialRampToValueAtTime(amp*.52,t+dur*.34)
  gain.gain.exponentialRampToValueAtTime(.0001,t+dur);osc.start(t);osc.stop(t+dur)
  }
  function drum(freq){
  let src=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter()
  src.buffer=noise;f.type='bandpass';f.frequency.value=freq;f.Q.value=2
- src.connect(f).connect(g).connect(bus);g.gain.setValueAtTime(.32,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);src.start(t)}
- switch(world){
+ src.connect(f).connect(g).connect(bus);g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);src.start(t)}
+ switch(part){
  case 0:
  tone(1,.27,.93);tone(2,.096,.49);tone(3.01,.05,.34);tone(5.38,.025,.16);break
  case 1:
- tone(1,.13,.48,'sawtooth',1.03);tone(1.009,.09,.43,'square');tone(.5,.21,.45)
- if(!high||accent)tone(59/hz,.29,.24,'sine',3.2)
- else drum(7600);break
+ tone(1,.09,.48,'sawtooth',1.03);tone(1.009,.063,.43,'square');tone(.5,.21,.45)
+ if(accent)tone(59/hz,.29,.24,'sine',3.2)
+ break
  case 2:
  // Bowed lead, bent gong partials and clapper
- tone(1,.18,.68,'sawtooth',.89,true);tone(1,.17,.66,'sine',.89,true)
- tone(2,.055,.46,'triangle',.89,true);drum(high?2900:960)
- if(accent||!high)for(let k of [1,1.49,2.36,3.21])tone(k*(high?390:158)/hz,.064/k,.82,'sine',1.13)
+ tone(1,.105,.68,'sawtooth',.946,true);tone(1,.17,.66,'sine',.946,true)
+ tone(2,.055,.46,'triangle',.946,true);if(accent)drum(2400)
+ if(accent)for(let k of [1,1.49,2.36,3.21])tone(k*174.61/hz,.045/k,.82,'sine',1.13)
  break
  case 3:
  tone(1,.32,.49);tone(4,.092,.19);tone(9.1,.035,.09)
- tone((high?213:80)/hz,.18,.23,'sine',1.85);drum(high?1750:420);break
+ if(accent)tone(92/hz,.105,.23,'sine',1.85);break
  }
 }
 
 </script><script>
-function roots(){
- let t=group(scene)
- function limb(coords,radius,end,color){
- let points=coords.map(([x,y,z=0])=>new T.Vector3(x,y,z))
- let tube=new T.TubeGeometry(new T.CatmullRomCurve3(points),14,1,9,false)
- let pos=tube.attributes.position,normal=tube.attributes.normal
- for(let i=0;i<pos.count;i++){
- let r=radius+(end-radius)*Math.floor(i/10)/14
- for(let k=0;k<3;k++)pos.array[3*i+k]+=normal.array[3*i+k]*(r-1)}
- tube.computeVertexNormals()
- ball(t,color,0,0,0,1,1,1,tube)
- }
- limb([[0,-16],[0,-4],[.06,-2.7],[-.13,-1.73],[.08,-.94],[0,-.27]],.61,.099,'#914332')
- for(let side of [-1,1]){
- let m=side,z=.22*side
- limb([[0,-2.8],[.46*m,-1.9,z],[.81*m,-1.58,z],[.92*m,-1,z],[1.22*m,-.62,z]],.31,.024,'#ae5434')
- limb([[.83*m,-1.52,z],[1.22*m,-1.31,z],[1.39*m,-1,z]],.126,.018,'#da7942')
- limb([[0,-1.6],[.43*m,-1.02,.21],[.48*m,-.5,.2],[.78*m,-.19,.2]],.19,.024,'#d97439')
- limb([[0,-3.7,.22],[.51*m,-3,.29],[.63*m,-2.5,.27],[.99*m,-2.09,.26]],.21,.012,'#b36036')
- for(let [x,y,d] of [[1.22,-.62,z],[.78,-.19,.2],[.99,-2.09,.26]]){
- ball(t,'!#ffdc80',x*m,y,d,.068)
- ball(t,mint,x*m-.067*m,y-.13,d,.079,.164,.064).rotation.z=.82*m}
- ball(t,red,m*.77,-1.69,z+.2,.119)
- }
- for(let i=0;i<19;i++){
- let a=i*.52,r=.53-i*.009
- ball(t,i%4?'#f7ac37':'!#fff6aa',r*Math.sin(a),-3.52+i*.103,r*Math.cos(a),.064)}
- star(t,0,-.05,.28)
- return t
+// 4/4 in F. Lowercase letters are below middle C in the untransposed score.
+// Each space-separated token takes one beat. A pair shares a beat, '-' sustains.
+// Digits describe the height of each star, from 0 (bottom) to 4 (top).
+const stepHeight=1.8
+const sections=[
+ [
+  ['g E D C | g - - gg', '3432 100'],
+  ['g E D C | a - - a', '1234 31'],
+  ['a F E D | b - - g', '0123 42'],
+  ['g F D E | C - - -', '1012 4']
+ ],[
+  ['g E D C | g - - gg', '3210 244'],
+  ['g E D C | a - - a', '3210 24'],
+  ['a F E D | G G G G', '3201 3420'],
+  ['A G F D | C - G -', '1243 10']
+ ],[
+  ['E E E - | E E E -', '123 432'],
+  ['E G C D | E - - -', '0134 2'],
+  ['F F F F | F E E EE', '0124 32011'],
+  ['E D D E | D - G -', '1242 03']
+ ],[
+  ['E E E - | E E E -', '420 024'],
+  ['E G C D | E - - -', '3102 4'],
+  ['F F F F | F E E EE', '3210 24311'],
+  ['G G F D | C - - -', '1024 2']
+ ]]
+const beatLength=60/138, lead=4*beatLength, phrase=32*beatLength, duration=4*phrase
+const pitches={g:-5,a:-3,b:-1,C:0,D:2,E:4,F:5,G:7,A:9}
+const song=[]
+sections.forEach((rows,part)=>rows.forEach(([pattern,heights],row)=>{
+ const beats=pattern.replace('|','').split(/ +/)
+ const path=heights.replaceAll(' ','')
+ let j=0
+ beats.forEach((token,i)=>{
+  if(token==='-')return
+  Array.from(token).forEach((key,k)=>{
+   const beat=part*32+row*8+i+k/token.length
+   const level=Number(path[j++])-2
+   song.push({at:beat*beatLength,beat,part,y:level*stepHeight,hz:349.22823*2**(pitches[key]/12)})
+  })
+ })
+ if(beats.length!==8||j!==path.length)throw Error('Check phrase '+part+' / '+row)
+}))
+song.forEach((n,i)=>n.length=(song[i+1]?.at??duration)-n.at)
+// The last four bars bring back all four colors. Changes happen on downbeats.
+const route=[0,32,64,96,112,116,120,124].map((beat,i)=>({at:beat*beatLength,part:i%4}))
+function passageAt(t){
+ let i=0
+ while(i+1<route.length&&t>=route[i+1].at)i++
+ return i
 }
+for(const n of song)n.part=route[passageAt(n.at)].part
 
 </script><script>
 const T=THREE,scene=new T.Scene(),cam=new T.OrthographicCamera(-10,10,6,-6,.1,100),renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:true})
@@ -253,7 +333,7 @@ cam.position.z=30
 scene.add(new T.HemisphereLight(0xfff4eb,0xa6baff,1.75))
 for(let [x,y,z,col,i] of [[-5,7,4,0xffdfba,2.1],[4,5,-4,0xffebb2,3]]){
  let light=new T.DirectionalLight(col,i);light.position.set(x,y,z);scene.add(light)}
-let mats={},sphere=new T.SphereGeometry(1,28,18),cone=new T.ConeGeometry(1,1,16)
+let mats={},sphere=new T.SphereGeometry(1,18,12),cone=new T.ConeGeometry(1,1,16)
 function add(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
 function group(p,x,y,z){return add(p,new T.Group(),x,y,z)}
 function ball(p,col,x,y,z,w,h=w,d=w,geo=sphere){
@@ -323,73 +403,189 @@ function tree(){
  ball(t,i%2?'#006653':mint,0,y,0,w,1.36,w,cone)
  ball(t,white,0,y+.18,0,w*.78,1.07,w*.78,cone)
  for(let k=-1;k<=1;k++)ball(t,[red,gold,'!#ffff97'][(i+k+1)%3],w*k*.61,y-.48,w*(k?.59:.86),.09)}
- ball(t,'#045546',0,-12,0,.83,16,.83,new T.CylinderGeometry(1,1,1,12))
- return t}
-let demo=roots(),pool=Array.from({length:16},(_,i)=>i%2?tree():roots()),items=Array.from({length:12},()=>star(scene,0,0,.34))
+ return t
+}
+const demo=tree(),pool=Array.from({length:8},tree)
+const items=Array.from({length:12},()=>{
+ const item=group(scene)
+ const outline=ball(item,'!#8b462b',0,0,-.11,.389,.389,.3,starGeo)
+ const body=star(item,0,0,.335)
+ const ring=ball(item,'!#fff6ba',0,0,-.15,1,1,1,new T.RingGeometry(.44,.47,32))
+ item.userData={ring,body};return item
+})
 let flakes=new Float32Array(450*3)
 for(let i=0;i<flakes.length;i+=3){flakes[i]=Math.random()*48-24;flakes[i+1]=Math.random()*12-6;flakes[i+2]=-4}
 let snow=new T.BufferGeometry();snow.setAttribute('position',new T.BufferAttribute(flakes,3));scene.add(new T.Points(snow,new T.PointsMaterial({size:.038,color:0xffffff,transparent:true,opacity:.72})))
-let world=0,span,state='home',speed,y,v,time,points,idx,elapsed=0,beat=0,muted=false,ctx,bestValue=0
-try{bestValue=+localStorage.orbitBest||0}catch{}
+let world=0,passage=0,span,state='home',time=-lead,elapsed=0,muted=false,bestValue=0
+let points=0,combo=0,longest=0,next=0,tick=-4,idx=0,anchor=0,captionAt=0
+let y=0,motion=null,contact=-1
+const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
+try{bestValue=+localStorage.jingleBest||0}catch{}
 function resize(){
  backdrop(world);span=W/H*12;cam.left=-span/2;cam.right=span/2;cam.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(W,H,false)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,2200/W));renderer.setSize(W,H,false)
+ if(state!=='home')sizeHero()
+ panels()
 }
-resize();window.onresize=resize
-const melody=[4,4,4,4,4,4,4,7,0,2,4]
-const dots=melody.map(()=>track.appendChild(document.createElement('em')))
-function reset(){
- pool.concat(items).forEach(o=>o.visible=false)
- best.textContent='★　最佳 '+bestValue;demo.visible=home.hidden===false
+function sizeHero(){
+ hero.scale.setScalar(Math.min(.37,span*.048))
+ hero.position.x=-span*.215
 }
-reset()
-function enter(){
- backdrop(world);time=0;y=v=0;reset();state='intro';cin.hidden=false
- cin.innerHTML='<div><small>—　ORBIT　0'+(world+1)+'　—</small>'+planet.textContent+'<small>'+gravity.textContent+ '　·　'+['标准重力','低重力','反向重力','强重力'][world]+'</small><small>'+['冰晶铃 · 空间混响','电子合成器 · 回声','京胡与锣鼓 · 滑音','木琴与手鼓 · 短混响'][world]+'</small></div>'
- items.forEach((o,i)=>{o.position.x=span*.32+i*Math.min(3.5,span*.38);o.position.y=Math.sin(i*1.19+world)*2.65;o.visible=true})
+function hud(){
+ score.innerHTML='★ '+points+' / '+song.length+'<span>'+combo+' 连击</span>'
+ best.textContent='★　最佳 '+bestValue
+}
+function caption(){
+ world=route[passage].part;backdrop(world);captionAt=time
+ cin.hidden=false
+ cin.innerHTML='<small>—　'+(passage>=4?'FINALE':'ORBIT　0'+(world+1))+'　—</small>'+planet.textContent+' · '+instrument.textContent
+ track.textContent='♫　'+(passage>=4?'尾声':passage>=2?'副歌':'主歌')+'　'+(passage%4+1)+' / 4'
 }
 function begin(){
- world=points=idx=beat=0;dots.forEach(o=>o.className='')
- home.hidden=true;pause.hidden=score.hidden=false;score.textContent='★ 0';enter()
+ initAudio()
+ passage=world=points=idx=next=combo=longest=y=0
+ motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
+ for(const o of [...pool,...items,...sparks,demo])o.visible=false
+ home.hidden=true;meter.hidden=pause.hidden=score.hidden=false
+ hero.position.y=hero.rotation.z=0;sizeHero();hud();caption()
 }
 start.onclick=begin
+
+// Analytic drag keeps impulses consistent across frame rates and rapid taps.
+// No position targets or gravity. Opposite impulses first cancel momentum.
+const drag=5.85,impulse=stepHeight*drag
+function velocityAt(t){
+ return motion?motion.velocity*Math.exp(-drag*Math.max(0,t-motion.at)):0
+}
+function heightAt(t){
+ return motion?motion.from+(motion.velocity-velocityAt(t))/drag:0
+}
 function push(dir){
  if(state!=='run')return
- let t=pool[(idx++%8)*2+(dir<0?1:0)];t.visible=true;t.rotation.z=dir>0?0:pi;t.scale.setScalar(Math.min(1,span*.1))
- t.position.set(hero.position.x,y-dir*(hero.scale.x*1.52+.02),-.4)
- t.userData={age:0,dir,target:t.position.y};v=dir*5.9;burst(t.position.x,t.position.y,18);note(dir)
+ const at=songClock()-anchor
+ y=heightAt(at)
+ const velocity=T.MathUtils.clamp(velocityAt(at)+dir*impulse,-38,38)
+ motion={from:y,at,velocity,dir}
+ const t=pool[idx++%pool.length]
+ t.visible=true;t.rotation.z=dir>0?0:pi;t.scale.setScalar(Math.min(1,span*.103))
+ t.position.set(hero.position.x,y-dir*hero.scale.x*1.58,-.45)
+ t.userData={at,dir,base:t.position.y}
+ burst(t.position.x,t.position.y,14);strike()
 }
-window.onpointerdown=e=>{if(!e.target.closest('button,dialog'))push(e.clientY<H/2?-1:1)}
-sound.onclick=()=>{muted=!muted;if(ctx){if(muted)ctx.suspend();else ctx.resume()};waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')}
+window.onpointerdown=e=>{if(!e.target.closest('button,dialog')&&e.button===0)push(e.clientY<H/2?-1:1)}
+sound.onclick=()=>{
+ muted=!muted
+ if(ctx)output.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.012)
+ waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')
+}
 function show(title,msg,label,action){
- let old=state;state='paused';heading.textContent=title;info.innerHTML=msg;ok.textContent=label;modal.showModal()
- ok.onclick=()=>{modal.close();state=old;action?.()}}
+ const old=state
+ if(old==='run')ctx?.suspend()
+ state='paused';heading.textContent=title;info.innerHTML=msg;ok.textContent=label;modal.showModal()
+ ok.onclick=()=>{
+  modal.close();state=old
+  if(old==='run'){ctx?.resume();anchor=songClock()-time}
+  action?.()
+ }
+}
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('飞行指南','点击上半屏召唤倒挂树，高音下压。<br>点击下半屏召唤倒置树根，低音上托。<br>也可用 ↓ 下压、↑ 上升。<br>收集金星，每 16 秒切换星球和音色。<br>完全飞出画面上沿或下沿才会失败。','知道了')
-pause.onclick=()=>show('飞行暂停','已收集 '+points+' 颗金星','继续飞行')
-window.onkeydown=e=>{if(e.repeat||modal.open)return
+help.onclick=()=>show('星星就是音符','点上半屏下压，点下半屏上托。<br>也可按 ↓ 和 ↑。连点不断加速，<br>反向点能刹车，松手后滑行减速。<br>漏星会跑调，连推可能飞出画面。<br>完整飞出上沿或下沿才会失败。','知道了')
+pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
+window.onkeydown=e=>{
+ if(e.repeat||modal.open)return
  if(e.key==='Escape'&&state==='run')pause.click()
- if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();push(e.key==='ArrowUp'?1:-1)}}
+ if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();push(e.key==='ArrowUp'?1:-1)}
+}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
-function outOfFrame(z){
+function outOfFrame(){
  if(Math.abs(y)<6)return false
- hero.position.y=y;hero.rotation.z=Math.max(-.38,Math.min(.38,v*.044))
  bounds.setFromObject(hero,true)
  return bounds.min.y>6||bounds.max.y< -6
 }
-function finish(){
- bestValue=Math.max(bestValue,points);try{localStorage.orbitBest=bestValue}catch{}
- best.textContent='★　最佳 '+bestValue
- show(y>0?'飞出了画面上沿':'掉出了画面下沿',planet.textContent+'　·　收集 '+points+' 颗金星<br>最佳纪录　'+bestValue,'再飞一次',begin)}
-
+function finish(clear){
+ state='ended'
+ bestValue=Math.max(bestValue,points);try{localStorage.jingleBest=bestValue}catch{}
+ hud();cue.hidden=cin.hidden=true
+ let title=clear?(points===song.length?'完美演奏！':'曲终 · 圣诞快乐'):(y>0?'飞出了画面上沿':'掉出了画面下沿')
+ show(title,'《铃儿响叮当》<br>命中 '+points+' / '+song.length+'　·　跑调 '+(next-points)+' 次<br>最长连击 '+longest+'　·　最佳 '+bestValue,'再奏一次',begin)
+}
+function judge(){
+ // Remember contact near the leading edge. Play at the scheduled beat,
+ // with a short grace period for late catches.
+ while(next<song.length){
+  const n=song[next],delta=n.at-time
+  if(delta>.11)break
+  if(Math.abs(n.y-y)<1.04)contact=next
+  if(delta>.035)break
+  const hit=contact===next
+  if(!hit&&delta>-.085)break
+  note(n,hit,Math.max(songClock(),anchor+n.at))
+  if(hit){
+   points++;combo++;longest=Math.max(longest,combo)
+   burst(hero.position.x,n.y,22)
+  }else{
+   combo=0
+   burst(hero.position.x,n.y,9,true)
+  }
+  next++;hud()
+  if(!hit||combo%10===0){
+   cue.textContent=hit?combo+' 连击！':'跑调啦 ↘'
+   cue.style.color=hit?'#fff1a9':'#ffd6dd';cue.hidden=false;cue.until=time+.43
+  }
+ }
+}
+function flight(){
+ time=songClock()-anchor
+ const section=passageAt(time)
+ if(section!==passage){passage=section;caption()}
+ const age=time-captionAt
+ cin.style.opacity=Math.min(1,Math.max(0,((passage>=4?1.32:2.15)-age)*3))
+ cin.hidden=+cin.style.opacity===0
+ fill.style.transform='scaleX('+Math.max(0,Math.min(1,time/duration))+')'
+ while(tick<128&&tick*beatLength<time+.09){
+  pulse(tick,Math.max(songClock(),anchor+tick*beatLength));tick++
+ }
+ y=heightAt(time);hero.position.y=y
+ const kick=motion?Math.max(0,1-(time-motion.at)/.18)*motion.dir:0
+ const v=velocityAt(time)
+ hero.rotation.z=.34*Math.tanh(v*.077)+kick*.105+.022*Math.sin(elapsed*4)
+ deer.rotation.z=-.12*kick
+ deer.position.y=.34-.14*kick
+ head.rotation.z+=.13*kick
+ face.rotation.z+=.105*kick
+ if(outOfFrame()){finish(false);return}
+ if(time>=duration){finish(true);return}
+ if(time<-.12&&!motion){
+  cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点下屏 ↑　'+Math.ceil(-time/beatLength)
+ }else if(Math.abs(y)>4.95){
+  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点上屏 ↓':'点下屏 ↑'
+ }else if(!cue.until||time>cue.until)cue.hidden=true
+ judge()
+ const speed=span*(mobile?.44:.32)
+ for(let t of pool)if(t.visible){
+  const u=t.userData,a=time-u.at
+  t.position.x=hero.position.x-Math.max(0,a-.045)*speed*1.15
+  t.position.y=u.base+u.dir*(Math.min(.5,a*10)-Math.max(0,1-a*28)**2*5-Math.max(0,a-.25)*17)
+  if(a>.98||t.position.x<-span/2-1.6)t.visible=false
+ }
+ items.forEach((o,i)=>{
+  const n=song[next+i]
+  if(!n||(n.at-time)*speed>span*.715+.55){o.visible=false;return}
+  o.visible=true;o.position.set(hero.position.x+(n.at-time)*speed,n.y,.85)
+  o.rotation.z=Math.sin(elapsed*3+n.beat)*.13
+  o.scale.setScalar(Math.min(1,span*.105))
+  o.userData.ring.visible=i===0
+  if(!i)o.userData.ring.scale.setScalar(1.14+.13*Math.cos((n.at-time)*2*pi/beatLength))
+ })
+}
 const sparks=Array.from({length:88},(_,i)=>{
  let o=ball(scene,i%2?'!#ffe067':'!#fff9d2',0,0,0,.04);o.visible=false;return o})
 let cursor=0
-function burst(x,y,count){
+function burst(x,y,count,miss=false){
  for(let i=0;i<count;i++){
  let o=sparks[cursor++%sparks.length],a=Math.random()*pi*2
- o.position.set(x,y,1.4);o.visible=true
+ o.material=miss?mats[red]:mats[i%2?"!#ffe067":"!#fff9d2"];o.position.set(x,y,1.4);o.visible=true
  o.userData={vx:Math.cos(a)*2-1.6,vy:Math.sin(a)*2,life:.3+Math.random()*.36}
  }}
 let last=performance.now()
@@ -409,46 +605,17 @@ function frame(now){
  hero.scale.setScalar(z);hero.position.set(mobile?0:span*.197,(mobile?-2:.24)+.135*Math.sin(a*2),0)
  hero.rotation.z=.113+.036*Math.sin(a*2)
  demo.scale.setScalar(z*1.08);demo.position.set(hero.position.x-.37*z,hero.position.y-2*z,-.7)
- }else{
- let z=Math.min(.39,span*.047);hero.scale.setScalar(z);hero.position.x=-span*.215
- time+=dt
- if(state==='intro'){
- cin.style.opacity=Math.min(1,(2-time)*3)
- if(time>=2){cin.hidden=true;state='run';time=0}
- }else{
- speed=Math.min(5.2,span*.47)
- v-=worlds[world][1]*10*dt;y+=v*dt
- for(let t of pool)if(t.visible){
- let u=t.userData;u.age+=dt;if(u.age>.09)t.position.x-=speed*dt
- t.position.y=u.target+u.dir*Math.min(.35,u.age*5)-u.dir*(Math.max(0,1-u.age*19)**2*6+Math.max(0,u.age-.48)*8)
- if(u.age>2)t.visible=false}
- for(let o of items) {
- o.position.x-=speed*dt;o.rotation.y=a*2+o.position.y
- if(o.position.x<-span/2-1){o.position.x+=items.length*Math.min(3.5,span*.38);o.visible=true}
- if(o.visible&&Math.hypot(o.position.x-hero.position.x,o.position.y-y)<.88){burst(o.position.x,o.position.y,22);o.visible=false;score.textContent='★ '+(++points)}
- }
- if(outOfFrame(z))finish()
- else if(time>=16){world=(world+1)%worlds.length;enter()}
- }
- hero.position.y=y;hero.rotation.z=Math.max(-.38,Math.min(.38,v*.044))
- }
- if(state!=='intro'&&Math.random()<dt*26)burst(hero.position.x-2.25*hero.scale.x,hero.position.y-hero.scale.x*(1+2*hero.rotation.z)+Math.random()*.3,1)
+ }else flight()
+ if(Math.random()<dt*26)burst(hero.position.x-2.25*hero.scale.x,hero.position.y-hero.scale.x*(1+2*hero.rotation.z)+Math.random()*.3,1)
  for(let o of sparks)if(o.visible){
  let u=o.userData;u.life-=dt;o.visible=u.life>0
  o.position.x+=dt*u.vx;o.position.y+=dt*u.vy;o.scale.setScalar(u.life*.099)}
  panels();renderer.render(scene,cam)
 }
+resize();window.onresize=resize;hud();pool.concat(items).forEach(o=>o.visible=false)
 requestAnimationFrame(frame)
 
-
-
-
-
 </script></html>
-
-
-
-
 
 <!--
 The MIT License

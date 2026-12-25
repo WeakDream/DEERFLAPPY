@@ -1,12 +1,14 @@
-// Both registers share a melody cursor. Create the audio graph on the first gesture.
-let master,echo,room,noise
+let ctx,output,master,echo,room,noise
 function initAudio(){
- ctx=new AudioContext()
+ if(!window.AudioContext)return
+ if(ctx){ctx.resume();return}
+ ctx=new AudioContext({latencyHint:'interactive'})
  master=ctx.createDynamicsCompressor()
  master.threshold.value=-14; master.ratio.value=5
- master.connect(ctx.destination)
- echo=ctx.createDelay();echo.delayTime.value=.185
- let feedback=ctx.createGain();feedback.gain.value=.32
+ output=ctx.createGain();output.gain.value=muted?0:1
+ master.connect(output).connect(ctx.destination)
+ echo=ctx.createDelay();echo.delayTime.value=beatLength/2
+ let feedback=ctx.createGain();feedback.gain.value=.22
  echo.connect(feedback);feedback.connect(echo);echo.connect(master)
  room=ctx.createConvolver()
  let impulse=ctx.createBuffer(2,ctx.sampleRate*1.25,ctx.sampleRate)
@@ -17,19 +19,56 @@ function initAudio(){
  noise=ctx.createBuffer(1,ctx.sampleRate*.12,ctx.sampleRate)
  let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
 }
-function note(dir){
- dots.forEach((o,i)=>o.className=i===beat?'on':'')
- const high=dir<0,accent=[0,3,6,10].includes(beat)
- const hz=(high?523.251:130.813)*2**(melody[beat]/12)
- beat=(beat+1)%melody.length
- if(muted||!window.AudioContext)return
- if(!ctx)initAudio()
- ctx.resume()
- const t=ctx.currentTime,bus=ctx.createGain(),wet=ctx.createGain()
- bus.gain.value=high?.76:1
+
+// Short percussive sounds never move the melody cursor.
+function tapSound(at,level=.08){
+ if(!ctx||muted)return
+ const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain()
+ src.buffer=noise;filter.type='bandpass';filter.frequency.value=2150
+ src.connect(filter).connect(g).connect(master)
+ g.gain.setValueAtTime(level,at);g.gain.exponentialRampToValueAtTime(.0001,at+.09)
+ src.start(at)
+}
+function pluck(at,hz,end,vol,len,type='sine'){
+ const o=ctx.createOscillator(),g=ctx.createGain()
+ o.type=type;o.frequency.setValueAtTime(hz,at);o.frequency.exponentialRampToValueAtTime(end,at+len*.67)
+ g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.008)
+ g.gain.exponentialRampToValueAtTime(.0001,at+len)
+ o.connect(g).connect(master);o.start(at);o.stop(at+len)
+}
+function strike(){
+ if(!ctx||muted)return
+ tapSound(ctx.currentTime,.21);pluck(ctx.currentTime,190,65,.115,.135)
+}
+// Soft pulse and bass outline the meter under the four solo voices.
+const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
+ 87.31,87.31,87.31,116.54,116.54,87.31,130.81,87.31,
+ 87.31,87.31,87.31,87.31,116.54,87.31,130.81,130.81,
+ 87.31,87.31,87.31,87.31,116.54,87.31,130.81,87.31]
+function pulse(i,t){
+ if(!ctx||muted)return
+ tapSound(t,i%2?.13:.06)
+ if(i>=0&&i%2===0){
+  let hz=bass[Math.floor(i/4)]*(i%4===2?1.5:1)
+  pluck(t,hz,hz,.118,.55,'triangle')
+ }
+}
+function note(n,hit,t){
+ if(!ctx||muted)return
+ const {hz,part}=n
+ if(!hit){
+  // A short flat "wah" on this beat only.
+  pluck(t,hz*.944,hz*.66,.205,.34,'triangle')
+  pluck(t,hz*.949,hz*.67,.09,.29)
+  return
+ }
+ const accent=n.beat%4===0,sustain=Math.max(.64,Math.min(2.45,n.length/.52))
+ const bus=ctx.createGain(),wet=ctx.createGain()
+ bus.gain.value=[.85,.66,.74,.92][part]
  bus.connect(master);bus.connect(wet)
- wet.gain.value=[.39,.27,.22,.17][world];wet.connect(world===1?echo:room)
+ wet.gain.value=[.29,.19,.18,.15][part];wet.connect(part===1?echo:room)
  function tone(ratio,amp,dur,type='sine',slide=1,vibrato=false){
+ dur*=sustain
  let osc=ctx.createOscillator(),gain=ctx.createGain()
  osc.type=type;osc.frequency.setValueAtTime(hz*ratio*slide,t)
  osc.frequency.exponentialRampToValueAtTime(hz*ratio,t+Math.min(.066,dur*.55))
@@ -39,33 +78,33 @@ function note(dir){
  lfo.connect(depth).connect(osc.detune);lfo.start(t);lfo.stop(t+dur)}
  let node=osc
  if(type==='sawtooth'||type==='square'){
- let filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=world===1?4:1
- filter.frequency.setValueAtTime(Math.min(hz*8,7200),t);filter.frequency.exponentialRampToValueAtTime(hz*(world===1?1.15:2.8),t+dur*.65)
+ let filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=part===1?4:1
+ filter.frequency.setValueAtTime(Math.min(hz*8,7200),t);filter.frequency.exponentialRampToValueAtTime(hz*(part===1?1.15:2.8),t+dur*.65)
  osc.connect(filter);node=filter}
  node.connect(gain).connect(bus)
- gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp,t+.006)
- gain.gain.exponentialRampToValueAtTime(amp*.52,t+dur*.24)
+ gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp,t+.009)
+ gain.gain.exponentialRampToValueAtTime(amp*.52,t+dur*.34)
  gain.gain.exponentialRampToValueAtTime(.0001,t+dur);osc.start(t);osc.stop(t+dur)
  }
  function drum(freq){
  let src=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter()
  src.buffer=noise;f.type='bandpass';f.frequency.value=freq;f.Q.value=2
- src.connect(f).connect(g).connect(bus);g.gain.setValueAtTime(.32,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);src.start(t)}
- switch(world){
+ src.connect(f).connect(g).connect(bus);g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);src.start(t)}
+ switch(part){
  case 0:
  tone(1,.27,.93);tone(2,.096,.49);tone(3.01,.05,.34);tone(5.38,.025,.16);break
  case 1:
- tone(1,.13,.48,'sawtooth',1.03);tone(1.009,.09,.43,'square');tone(.5,.21,.45)
- if(!high||accent)tone(59/hz,.29,.24,'sine',3.2)
- else drum(7600);break
+ tone(1,.09,.48,'sawtooth',1.03);tone(1.009,.063,.43,'square');tone(.5,.21,.45)
+ if(accent)tone(59/hz,.29,.24,'sine',3.2)
+ break
  case 2:
  // Bowed lead, bent gong partials and clapper
- tone(1,.18,.68,'sawtooth',.89,true);tone(1,.17,.66,'sine',.89,true)
- tone(2,.055,.46,'triangle',.89,true);drum(high?2900:960)
- if(accent||!high)for(let k of [1,1.49,2.36,3.21])tone(k*(high?390:158)/hz,.064/k,.82,'sine',1.13)
+ tone(1,.105,.68,'sawtooth',.946,true);tone(1,.17,.66,'sine',.946,true)
+ tone(2,.055,.46,'triangle',.946,true);if(accent)drum(2400)
+ if(accent)for(let k of [1,1.49,2.36,3.21])tone(k*174.61/hz,.045/k,.82,'sine',1.13)
  break
  case 3:
  tone(1,.32,.49);tone(4,.092,.19);tone(9.1,.035,.09)
- tone((high?213:80)/hz,.18,.23,'sine',1.85);drum(high?1750:420);break
+ if(accent)tone(92/hz,.105,.23,'sine',1.85);break
  }
 }

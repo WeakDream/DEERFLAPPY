@@ -10,7 +10,7 @@ header,footer{position:fixed;left:4%;right:4%;display:flex;align-items:center;ju
 nav{display:flex;gap:10px}svg{width:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #place{background:#101637aa;padding:6px 12px;border-radius:30px;display:flex;align-items:center;gap:12px;font-size:17px}#place i{width:30px;height:30px;background:linear-gradient(150deg,#fff8aa,#ff9475 65%,#b64675);border-radius:50%;transform:rotate(-28deg);margin:0 5px}
 i:after{content:"";display:block;width:44px;height:8px;border:2px solid #ffe9ba;border-top:0;border-radius:50%;margin:10px -9px}
-#gravity{border-left:1px solid #ffffff50;padding-left:12px;color:#a4ebe9;font-size:14px}
+#instrument{border-left:1px solid #ffffff50;padding-left:12px;color:#a4ebe9;font-size:14px}
 main{position:fixed;left:6%;top:49%;transform:translateY(-50%);width:45%;text-align:center}
 small{display:block;letter-spacing:.36em;font:bold clamp(12px,1.25vw,22px) Georgia;color:#ffde8c;letter-spacing:.32em}
 h1{margin:.07em 0 .17em;white-space:nowrap;font-size:min(10vw,19vh);letter-spacing:.006em;transform:rotate(-5deg) skew(-6deg);font-weight:1000;text-shadow:0 .055em #dd9d80,0 .095em #852951,0 .14em .18em #0f123d;-webkit-text-stroke:.028em}
@@ -18,23 +18,32 @@ b{color:#ffda65;text-shadow:0 .055em #ec823a,0 .095em #922d4e,0 .14em .18em #0f1
 p{letter-spacing:.12em;font-size:clamp(13px,1.35vw,24px);margin:2em 0;color:#efffff;text-shadow:0 2px 4px #091449}
 .play{display:inline-flex;justify-content:center;gap:16px;padding:0 2.6em;height:3em;font-size:clamp(18px,1.65vw,32px);letter-spacing:.1em;background:linear-gradient(#ff605d,#e62842);box-shadow:inset 0 3px #ffffff50,0 6px #9d1e3b,0 10px 22px #17113680;border:2px solid #ffbd83}
 #score{position:fixed;top:4%;left:50%;transform:translateX(-50%);padding:4px 16px;background:#101637aa;border-radius:40px;font:bold 30px Georgia}
-#cin{position:fixed;inset:0;pointer-events:none;text-align:center;background:linear-gradient(#07082199,transparent,#07082177);border-block:9vh solid #06091a;display:grid;place-content:center;font-size:clamp(32px,5vw,80px);letter-spacing:.22em;text-shadow:0 3px 12px #000}
-#cin small{margin:20px}#track{display:flex;align-items:center;gap:6px;background:#081733a1;padding:8px 12px;border-radius:30px;color:#ffde83;letter-spacing:.08em}em{width:7px;height:7px;background:#ffffff60;border-radius:50%}em.on{background:#ffdc66;box-shadow:0 0 10px gold}
+#cin{position:fixed;bottom:4%;left:50%;transform:translateX(-50%);width:100%;pointer-events:none;text-align:center;font-size:clamp(18px,3.4vh,34px);letter-spacing:.19em;text-shadow:0 2px 8px #0b123b}
+#cin small{font-size:11px;margin:6px 0;letter-spacing:.3em}
+#meter{height:5px;position:fixed;bottom:0;width:100%;background:#ffffff35}
+#meter:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(25% - 2px),#fff9 calc(25% - 2px) 25%)}
+#fill{height:100%;background:#ffdb79;transform-origin:left;box-shadow:0 0 10px #ffbf40}
+#cue{position:fixed;top:39%;left:28.5%;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;color:#fff3bc;text-shadow:0 2px 6px #16123b;font-size:clamp(13px,2vw,21px)}
+#track{display:flex;align-items:center;gap:6px;background:#081733a1;padding:8px 12px;border-radius:30px;color:#ffde83;letter-spacing:.08em}
 dialog{background:#142049f5;color:ivory;border:1px solid #91dcea66;text-align:center;border-radius:28px;padding:32px;width:min(420px,94%)}dialog::backdrop{background:#06092188;backdrop-filter:blur(5px)}dialog p{font-size:15px;line-height:2;letter-spacing:.02em}
 [hidden]{display:none!important}
-@media(max-aspect-ratio:1/1){main{width:100%;left:0;top:28%}h1{font-size:17vw}p{margin:1.4em 0}header,footer{font-size:12px}button{min-width:36px;height:36px}#place{font-size:13px;gap:7px}#score{top:11%}#track{gap:3px}em{width:4px;height:4px}}
-body:has(#cin:not([hidden])) :is(header,footer,#score){visibility:hidden}</style>
-<canvas id="sky"></canvas><canvas id="view"></canvas>
-<header><div id="place"><i></i><span id="planet"></span><span id="gravity"></span></div><nav>
+@media(max-aspect-ratio:1/1){main{width:100%;left:0;top:28%}h1{font-size:17vw}p{margin:1.4em 0}header,footer{font-size:12px}button{min-width:36px;height:36px}#place{font-size:13px;gap:7px}#score{top:11%}#track{gap:3px}}
+#score{font-size:clamp(16px,2vw,26px);white-space:nowrap;color:#ffdd87}
+#score span{font:600 14px sans-serif;color:white;margin-left:12px}
+#place{white-space:nowrap}
+#sky{overflow:hidden}
+@media(max-width:640px){#instrument{display:none}header{top:2%}#score{top:8%;font-size:17px}#score span{font-size:12px}#cin{bottom:9%}#track{letter-spacing:0}}
+@media(max-height:520px){header{top:1.5%}button:not(.play){min-width:32px;height:32px}#place{padding:2px 12px;font-size:13px}#cin{bottom:1%}footer{bottom:2%}#instrument{display:none}main p{margin:1.25em 0}#score{top:2%}}
+@media(max-width:800px){body:has(#cin:not([hidden])) footer{visibility:hidden}}</style>
+<div id="sky"></div><canvas id="view"></canvas>
+<header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
-<button id="help" aria-label="玩法">？</button><button id="pause" hidden>Ⅱ</button></nav></header>
-<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>上屏 · 高音下压　　下屏 · 低音上托</p><button class="play" id="start">▶　开始飞行</button></main>
+<button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
+<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>上屏下压　·　下屏上托　·　连点加速</p><button class="play" id="start">▶　开始飞行</button></main>
 <div id="score" hidden></div>
-<footer><div id="best"></div><div id="track">♫　Jingle Bells　</div></footer>
+<footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
+<div id="meter" hidden><div id="fill"></div></div>
+<div id="cue" hidden></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
-<script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="roots.js"></script><script src="game.js"></script></html>
-
-
-
-
+<script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="game.js"></script></html>

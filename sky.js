@@ -1,12 +1,12 @@
 const worlds=[
-['极光星',1,'#0b1036','#254581','#65d6d3','#52ffdb','#ffca84','#d25b82'],
-['蜜糖星',.55,'#230d48','#853e88','#ffac80','#ff85ba','#ffffbc','#f78e45'],
-['冰镜星',-.72,'#091f47','#115f85','#83e6ff','#56e6fd','#c6ffff','#5371df'],
-['暮火星',1.35,'#220e37','#8a3059','#ff825e','#ffa959','#ffe885','#ee414d']]
+['极光星','冰晶铃','#0b1036','#254581','#65d6d3','#52ffdb','#ffca84','#d25b82'],
+['蜜糖星','合成器','#230d48','#853e88','#ffac80','#ff85ba','#ffffbc','#f78e45'],
+['冰镜星','京胡锣鼓','#091f47','#115f85','#83e6ff','#56e6fd','#c6ffff','#5371df'],
+['暮火星','木琴手鼓','#220e37','#8a3059','#ff825e','#ffa959','#ffe885','#ee414d']]
 const pi=Math.PI
 let W,H,mobile
 function paint(c,n){ let seed=483+n*731,rand=()=> (seed=seed*16807%2147483647)/2147483647
- let [name,g,a,b,e,f,l,r]=worlds[n]
+ let [name,instrument,a,b,e,f,l,r]=worlds[n]
  function grad(y,h,...colors){let t=c.createLinearGradient(0,y,0,h);colors.forEach((x,i)=>t.addColorStop(i/(colors.length-1),x));return t}
  function circle(x,y,R,color){c.fillStyle=color;c.beginPath();c.arc(x,y,R,0,2*pi);c.fill()}
  function poly(color,...p){c.fillStyle=color;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.fill()}
@@ -58,5 +58,3 @@ function paint(c,n){ let seed=483+n*731,rand=()=> (seed=seed*16807%2147483647)/2
  for(let i=0;i<W/24;i++){let x=rand()*W;pine(x,H*1.05,H*(.11+rand()*.16+Math.pow(Math.abs(2*x/W-1),6)*.24),'#0c2144')}
  c.fillStyle=grad(.88*H,H,'#09163800','#091638');c.fillRect(0,.88*H,W,H)
 }
-
-
