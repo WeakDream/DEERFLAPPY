@@ -22,7 +22,7 @@ const sections=[
   'F F F F | F E E EE',
   'G G F D | C - - -'
  ]]
-const beatLength=60/138, fastBeat=60/174, lead=4*beatLength
+const beatLength=60/138, fastBeat=60/192, lead=4*beatLength
 const encoreAt=128*beatLength,totalBeats=256
 const beatTime=b=>b<128?b*beatLength:encoreAt+(b-128)*fastBeat
 const beatAt=t=>t<encoreAt?t/beatLength:128+(t-encoreAt)/fastBeat
@@ -67,3 +67,6 @@ function passageAt(t){
  return i
 }
 for(const n of song)n.part=route[passageAt(n.at)].part
+// Pickups follow sustained notes, giving time for a pair of taps.
+const twinBeats=new Set([7,15,23,32,47,64,80,94,104,112])
+for(const n of song)n.twin=twinBeats.has(n.beat%128)

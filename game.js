@@ -105,7 +105,13 @@ const items=Array.from({length:12},()=>{
  const outline=ball(item,'!#8b462b',0,0,-.11,.389,.389,.3,starGeo)
  const body=star(item,0,0,.335)
  const ring=ball(item,'!#fff6ba',0,0,-.15,1,1,1,new T.RingGeometry(.44,.47,32))
- item.userData={ring,body};return item
+ const twin=group(item)
+ for(const side of [-1,1]){
+  const x=side*.18,y=side*.15
+  ball(twin,'!#093156',x,y,.04*side,.31,.31,.24,starGeo)
+  ball(twin,side===1?'!#65fff3':'!#ebffff',x,y,.04*side+.085,.257,.257,.22,starGeo)
+ }
+ item.userData={ring,body,outline,twin};return item
 })
 let flakes=new Float32Array(450*3)
 for(let i=0;i<flakes.length;i+=3){flakes[i]=Math.random()*48-24;flakes[i+1]=Math.random()*12-6;flakes[i+2]=-4}
@@ -113,6 +119,12 @@ let snow=new T.BufferGeometry();snow.setAttribute('position',new T.BufferAttribu
 let world=0,passage=0,span,state='home',time=-lead,elapsed=0,muted=false,bestValue=0
 let points=0,combo=0,longest=0,next=0,tick=-4,idx=0,anchor=0,captionAt=0
 let y=0,motion=null,contact=-1
+let charge=0,lastTap=null,lastPair=-Infinity,lastBoost=-Infinity,twins=0
+const chargeMax=5
+function showPower(){
+ power.textContent=charge===chargeMax?'⚡ 双击冲刺':'⚡ '+charge+' / '+chargeMax
+ power.classList.toggle('ready',charge===chargeMax)
+}
 const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
 try{bestValue=+localStorage.jingleBest||0}catch{}
 function resize(){
@@ -126,6 +138,7 @@ function sizeHero(){
  hero.position.x=-span*.215
 }
 function hud(){
+ showPower()
  score.innerHTML='★ '+points+' / '+song.length+'<span>'+combo+' 连击</span>'
  best.textContent='★　最佳 '+bestValue
 }
@@ -137,14 +150,15 @@ function caption(){
   resetDrag()
   if(ctx)echo.delayTime.setValueAtTime((replay?fastBeat:beatLength)/2,ctx.currentTime)
  }
- const label=launch?'ENCORE　·　174 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
+ const label=launch?'ENCORE　·　192 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
  cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'高潮 · 双指滑动已解锁':planet.textContent+' · '+instrument.textContent)
- track.textContent=replay?'♫　高潮　174 BPM':'♫　首遍　138 BPM'
+ track.textContent=replay?'♫　高潮　192 BPM':'♫　首遍　138 BPM'
 
 }
 function begin(){
  initAudio();clearControls();controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
+ charge=twins=0;lastPair=lastBoost=-Infinity;hint.hidden=true;power.hidden=false
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
  for(const o of [...pool,...items,...sparks,demo])o.visible=false
  home.hidden=true;meter.hidden=pause.hidden=score.hidden=false
@@ -154,20 +168,42 @@ start.onclick=begin
 
 // Count whole impulses so even after many taps equal braking reaches exact zero.
 const maxSteps=4
-function velocityAt(){
- return (motion?.steps??0)*speedStep
+// Ramp up over 90 ms, brake immediately. Integrate the ramp so input timing
+// stays independent of refresh rate. The bonus adds a finite burst of travel.
+function velocityAt(t=time){
+ if(!motion)return 0
+ const {steps,initial=0,at,ramp=0,dash=0}=motion
+ const age=Math.max(0,t-at)
+ const base=steps*speedStep
+ const u=Math.min(1,age/.23)
+ return base+(ramp?(initial-base)*Math.max(0,1-age/ramp):0)+dash*6*u*(1-u)/.23
 }
 function heightAt(t){
- return motion?motion.from+velocityAt()*Math.max(0,t-motion.at):0
+ if(!motion)return 0
+ const {steps,initial=0,at,from,ramp=0,dash=0}=motion
+ const age=Math.max(0,t-at),span=Math.min(age,ramp),u=Math.min(1,age/.23)
+ return from+steps*speedStep*age+(ramp?(initial-steps*speedStep)*span*(1-span/(2*ramp)):0)+dash*u*u*(3-2*u)
 }
 function push(dir,at=songClock()-anchor){
  if(state!=='run'||holding)return
  y=heightAt(at)
- const steps=T.MathUtils.clamp((motion?.steps??0)+dir,-maxSteps,maxSteps)
- motion={from:y,at,steps,dir}
+ const prev=motion?.steps??0
+ const steps=T.MathUtils.clamp(prev+dir,-maxSteps,maxSteps)
+ const pair=lastTap?.dir===dir&&at-lastTap.at<=.295
+ lastTap=pair?null:{at,dir}
+ if(pair)lastPair=at
+ const boosted=pair&&charge===chargeMax
+ if(boosted){
+  charge=0;lastBoost=at;showPower()
+  boostSound()
+ }
+ const initial=T.MathUtils.clamp(velocityAt(at),-maxSteps,maxSteps)
+ const ramp=dir*prev<0?0:pair?.038:.09
+ const dash=boosted?dir*.76*T.MathUtils.clamp((4.6-dir*y)/1.55,0,1):0
+ motion={from:y,at,steps,dir,initial,ramp,dash}
  const t=pool[idx++%pool.length]
  placeTree(t,dir,at)
- burst(t.position.x,t.position.y,14);strike(dir)
+ burst(t.position.x,t.position.y,boosted?34:14);strike(dir)
 }
 sound.onclick=()=>{
  muted=!muted
@@ -186,8 +222,8 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速，最多 4 档，反向逐档刹车。<br>双按悬停，首遍只能定高。<br>第二遍加速，双指一起上下滑可追星。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
-pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
+help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速，反向逐档刹车。<br>同侧快速点两下接青色双星。<br>连吃 5 星攒一次冲刺，同侧双击释放。<br>双按悬停，首遍只能定高。<br>第二遍加速，双指一起上下滑可追星。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
+pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
 function outOfFrame(){
@@ -196,34 +232,41 @@ function outOfFrame(){
  return bounds.min.y>6||bounds.max.y< -6
 }
 function finish(clear){
- state='ended';controls.hidden=true
+ state='ended';controls.hidden=hint.hidden=power.hidden=true
  bestValue=Math.max(bestValue,points);try{localStorage.jingleBest=bestValue}catch{}
  hud();cue.hidden=cin.hidden=true
  let title=clear?(points===song.length?'完美演奏！':'曲终 · 圣诞快乐'):(y>0?'飞出了画面上沿':'掉出了画面下沿')
- show(title,'《铃儿响叮当》<br>命中 '+points+' / '+song.length+'　·　跑调 '+(next-points)+' 次<br>最长连击 '+longest+'　·　最佳 '+bestValue,'再奏一次',begin)
+ show(title,'《铃儿响叮当》<br>命中 '+points+' / '+song.length+'　·　跑调 '+(next-points)+' 次<br>双星 '+twins+'　·　最长连击 '+longest+'　·　最佳 '+bestValue,'再奏一次',begin)
 }
 function judge(){
  // Remember contact near the leading edge. Play at the scheduled beat,
  // with a short grace period for late catches.
  while(next<song.length){
   const n=song[next],delta=n.at-time
-  if(delta>.11)break
-  if(Math.abs(n.y-y)<1.04)contact=next
+  const charged=n.at-lastBoost<.9
+  if(delta>(n.twin&&charged?.36:.11))break
+  if(Math.abs(n.y-y)<(charged?1.86:n.twin?1.33:1.04))contact=next
   if(delta>.035)break
-  const hit=contact===next
+  const paired=n.at-lastPair<.9
+  const hit=contact===next&&(!n.twin||paired)
   if(!hit&&delta>-.085)break
   const offset=y-n.y
-  note(n,hit,Math.max(songClock(),anchor+n.at),offset)
+  const when=Math.max(songClock(),anchor+n.at)
+  note(n,hit,when,offset)
+  if(n.twin)twinSound(n,hit,when,offset)
   if(hit){
+   if(n.twin)twins++
+   charge=Math.min(chargeMax,charge+1)
    points++;combo++;longest=Math.max(longest,combo)
-   burst(hero.position.x,n.y,22)
+   burst(hero.position.x,n.twin&&charged?y:n.y,n.twin?32:22)
   }else{
    combo=0
+   if(charge<chargeMax)charge=0
    burst(hero.position.x,n.y,9,true)
   }
   next++;hud()
-  if(!hit||combo%10===0){
-   cue.textContent=hit?combo+' 连击！':(offset>0?'唱高啦 ↗':'唱低啦 ↘')
+  if(!hit||n.twin||combo%10===0){
+   cue.textContent=n.twin?(hit?'双星命中！':'双星漏接'):hit?combo+' 连击！':(offset>0?'唱高啦 ↗':'唱低啦 ↘')
    cue.style.color=hit?'#fff1a9':'#ffd6dd';cue.hidden=false;cue.until=time+.43
   }
  }
@@ -263,6 +306,15 @@ function flight(){
   cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent='双按急停'
  }else if(!cue.until||time>cue.until)cue.hidden=true
  judge()
+ const upcoming=song[next]
+ const twinSoon=upcoming?.twin&&upcoming.at-time<.9
+ const boosting=time-lastBoost<.45
+ hint.hidden=!twinSoon&&!boosting
+ if(!hint.hidden){
+  const label=boosting?'⚡ 冲刺！':upcoming.at-lastPair<.9?'✦ 双击就绪':'✦ 同侧双击'
+  if(hint.textContent!==label)hint.textContent=label
+ }
+ if(boosting)burst(hero.position.x-hero.scale.x*2,y,2)
  const speed=span*(mobile?.44:.32)
  const travel=t=>beatAt(t)*beatLength
  for(let t of pool)if(t.visible){
@@ -274,9 +326,13 @@ function flight(){
  items.forEach((o,i)=>{
   const n=song[next+i]
   if(!n||(n.beat*beatLength-travel(time))*speed>span*.715+.55){o.visible=false;return}
-  o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,n.y,.85)
+  const pull=n.twin&&contact===next&&!i&&n.at-lastBoost<.9
+  const starY=pull?THREE.MathUtils.lerp(n.y,y,T.MathUtils.clamp(1-(n.at-time)/.36,0,1)):n.y
+  o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,starY,.85)
   o.rotation.z=Math.sin(elapsed*3+n.beat)*.13
   o.scale.setScalar(Math.min(1,span*.105))
+  o.userData.outline.visible=o.userData.body.visible=!n.twin
+  o.userData.twin.visible=n.twin
   o.userData.ring.visible=i===0
   if(!i)o.userData.ring.scale.setScalar(1.14+.13*Math.cos((n.beat-beatAt(time))*2*pi))
  })

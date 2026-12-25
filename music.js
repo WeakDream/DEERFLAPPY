@@ -84,7 +84,64 @@ const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
  87.31,87.31,87.31,116.54,116.54,87.31,130.81,87.31,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,130.81,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,87.31]
+// Close voicings of F, Bb, C7. Give the current solo room by staggering
+// the synth bed, bell flash, bowed answer and woody offbeat.
+function harmony(i,t){
+ const bar=Math.floor(i/4)%32,root=bass[bar]
+ const chord=root===87.31?[174.61,220,261.63]:root===116.54?[174.61,233.08,293.66]:[164.81,196,233.08]
+ const beat=i%4,solo=route[passageAt(beatTime(i))].part
+ if(beat===0){
+  for(const f of chord){
+   const osc=ctx.createOscillator(),g=ctx.createGain()
+   osc.frequency.value=f
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(solo===1?.016:.028,t+.09)
+   g.gain.linearRampToValueAtTime(0,t+4*fastBeat)
+   osc.connect(g).connect(master);osc.start(t);osc.stop(t+4*fastBeat)
+  }
+  // Short bell overtones at the start of alternate bars.
+  if(bar%2===0&&solo!==0)pluck(t,chord[2]*4,chord[2]*4,.024,.42)
+ }
+ if(beat===2&&solo!==2){
+  const f=chord[1],osc=ctx.createOscillator(),g=ctx.createGain()
+  osc.type='triangle';osc.frequency.setValueAtTime(f*.966,t)
+  osc.frequency.exponentialRampToValueAtTime(f,t+.075)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.043,t+.075)
+  g.gain.linearRampToValueAtTime(0,t+.49)
+  osc.connect(g);g.connect(master);g.connect(room);osc.start(t);osc.stop(t+.49)
+ }
+ if(beat%2&&solo!==3){
+  const f=chord[beat===1?0:2]
+  pluck(t+fastBeat/2,f,f,.056,.16)
+  pluck(t+fastBeat/2,f*4,f*4,.016,.072)
+ }
+}
+function boostSound(){
+ if(!ctx||muted)return
+ const t=ctx.currentTime,root=rootAtPlayhead()
+ for(const [i,r] of [2,3,4].entries())pluck(t+i*.042,root*r,root*r,.058,.19)
+}
+function twinSound(n,hit,t,offset){
+ if(!ctx||muted)return
+ if(hit){
+  pluck(t,n.hz*2,n.hz*2,.048,.18)
+  pluck(t+.065,n.hz*3,n.hz*3,.032,.15)
+ }else{
+  // Two broken, detuned echoes retain this planet's effect send.
+  const up=offset>0
+  for(let j=0;j<2;j++){
+   const at=t+j*.082,o=ctx.createOscillator(),g=ctx.createGain()
+   o.type=['sine','triangle','triangle','sine'][n.part]
+   o.frequency.setValueAtTime(n.hz*(up?1.21:.89),at)
+   o.frequency.exponentialRampToValueAtTime(n.hz*(up?1.55+j*.35:.7-j*.22),at+.074)
+   g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.085,at+.007)
+   g.gain.exponentialRampToValueAtTime(.0001,at+.124)
+   o.connect(g);g.connect(master);g.connect(n.part===1?echo:room)
+   o.start(at);o.stop(at+.124)
+  }
+ }
+}
 function pulse(i,t){
+ if(i>=128&&ctx&&!muted)harmony(i,t)
  i%=128
  if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4],t)
  if(!ctx||muted)return

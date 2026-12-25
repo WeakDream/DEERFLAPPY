@@ -41,12 +41,19 @@ dialog{background:#142049f5;color:ivory;border:1px solid #91dcea66;text-align:ce
 #lockLabel{border:1px solid #9cf4f999;background:#0c2446b8;border-radius:20px;padding:6px 14px;color:#b4fcff;letter-spacing:.15em;font-size:14px}
 html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
 @media(max-width:420px){main p{letter-spacing:0;font-size:12px}}
+#power,#hint{position:fixed;pointer-events:none;border-radius:24px;background:#081736d9;text-align:center;white-space:nowrap;padding:6px 12px;font-size:14px;color:#fff4cb}
+#power{top:calc(4% + 51px);left:4%}
+#power.ready{background:#ffe185;color:#4c2340;box-shadow:0 0 12px #ffcb5099}
+#hint{left:50%;transform:translateX(-50%);top:16%;color:#a4fff9;border:1px solid #71f6e9;font-size:16px}
+@media(max-width:640px){#power{top:8%;font-size:11px;left:2%;padding:6px}#hint{top:13%;font-size:13px}}
+@media(max-height:520px){#power{top:12%}#hint{top:12%}dialog{padding:12px}dialog p{line-height:1.5;margin:.6em 0}}
 </style>
 <div id="sky"></div><canvas id="view"></canvas>
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
 <main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按悬停</p><button class="play" id="start">▶　开始飞行</button></main>
+<div id="power" hidden></div><div id="hint" hidden></div>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
@@ -55,4 +62,3 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 <div id="cue" hidden></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
 <script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="controls.js"></script><script src="game.js"></script></html>
-
