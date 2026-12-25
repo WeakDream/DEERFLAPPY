@@ -265,15 +265,43 @@ function pulse(i,t){
   pluck(t,hz,hz,.118,.55,'triangle')
  }
 }
-function note(n,hit,t){
+// Stay on the missed side of the written pitch. A brief gain dip and
+// register jump mimic a voice crack without clipping the audio output.
+function missSound(n,offset,t){
+ const high=offset>0
+ const amount=Math.min(1,Math.abs(offset)/6)
+ const len=Math.min(high?.28:.31,n.length-.105)
+ const pitch=semi=>n.hz*2**(semi/12)
+ const peak=high?8+7*amount:-7-8*amount
+ const contour=high?[2,5,peak,peak-4,peak-1]:[-2,-4,peak,peak+3,peak]
+ const osc=ctx.createOscillator(),gain=ctx.createGain()
+ osc.type=high?'triangle':'sawtooth'
+ const filter=ctx.createBiquadFilter()
+ filter.type='lowpass';filter.frequency.value=high?2800:750
+ filter.Q.value=high?.6:1.4
+ const wobble=ctx.createOscillator(),depth=ctx.createGain()
+ wobble.frequency.value=high?18:11
+ depth.gain.value=high?42:73
+ wobble.connect(depth).connect(osc.detune)
+ const [start,bend,crack,rebound,end]=contour.map(pitch)
+ osc.frequency.setValueAtTime(start,t)
+ osc.frequency.exponentialRampToValueAtTime(bend,t+len*.26)
+ osc.frequency.exponentialRampToValueAtTime(crack,t+len*.31)
+ osc.frequency.exponentialRampToValueAtTime(rebound,t+len*.60)
+ osc.frequency.exponentialRampToValueAtTime(end,t+len)
+ const level=high?.127:.18
+ gain.gain.setValueAtTime(0,t)
+ gain.gain.linearRampToValueAtTime(level,t+.008)
+ gain.gain.linearRampToValueAtTime(level*.15,t+len*.27)
+ gain.gain.linearRampToValueAtTime(level,t+len*.35)
+ gain.gain.exponentialRampToValueAtTime(.0001,t+len)
+ osc.connect(filter).connect(gain).connect(master)
+ for(const source of [osc,wobble]){source.start(t);source.stop(t+len)}
+}
+function note(n,hit,t,offset){
  if(!ctx||muted)return
+ if(!hit)return missSound(n,offset,t)
  const {hz,part}=n
- if(!hit){
-  // A short flat "wah" on this beat only.
-  pluck(t,hz*.944,hz*.66,.205,.34,'triangle')
-  pluck(t,hz*.949,hz*.67,.09,.29)
-  return
- }
  const accent=n.beat%4===0,sustain=Math.max(.64,Math.min(2.45,n.length/.52))
  const bus=ctx.createGain(),wet=ctx.createGain()
  bus.gain.value=[.85,.66,.74,.92][part]
@@ -392,7 +420,7 @@ function setHold(active,at){
  if(active){
   pending=null
   y=heightAt(at)
-  motion={from:y,at,velocity:0,dir:0}
+  motion={from:y,at,steps:0,dir:0}
   pool.forEach(t=>t.visible=false)
   burst(hero.position.x,y,18)
  }else{
@@ -599,20 +627,20 @@ function begin(){
 }
 start.onclick=begin
 
-// Analytic drag keeps impulses consistent across frame rates and rapid taps.
-// No position targets or gravity. Opposite impulses first cancel momentum.
-const drag=5.85,impulse=stepHeight*drag
-function velocityAt(t){
- return motion?motion.velocity*Math.exp(-drag*Math.max(0,t-motion.at)):0
+// One tap adds one third of the original 10.53 world units/s.
+// Count whole impulses so even after many taps equal braking reaches exact zero.
+const impulse=10.53/3
+function velocityAt(){
+ return (motion?.steps??0)*impulse
 }
 function heightAt(t){
- return motion?motion.from+(motion.velocity-velocityAt(t))/drag:0
+ return motion?motion.from+velocityAt()*Math.max(0,t-motion.at):0
 }
 function push(dir,at=songClock()-anchor){
  if(state!=='run'||holding)return
  y=heightAt(at)
- const velocity=T.MathUtils.clamp(velocityAt(at)+dir*impulse,-38,38)
- motion={from:y,at,velocity,dir}
+ const steps=T.MathUtils.clamp((motion?.steps??0)+dir,-10,10)
+ motion={from:y,at,steps,dir}
  const t=pool[idx++%pool.length]
  placeTree(t,dir,at)
  burst(t.position.x,t.position.y,14);strike(dir)
@@ -634,7 +662,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>连点加速，反向点刹车。<br>两侧一起按住可悬停，松开后再点起飞。<br>键盘可用 ← → 或 A D。<br>漏星会跑调，完全飞出画面才会失败。','知道了')
+help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速飞行，连点加速，反向逐档刹车。<br>两侧一起按住可悬停，松开后再点起飞。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -660,7 +688,8 @@ function judge(){
   if(delta>.035)break
   const hit=contact===next
   if(!hit&&delta>-.085)break
-  note(n,hit,Math.max(songClock(),anchor+n.at))
+  const offset=y-n.y
+  note(n,hit,Math.max(songClock(),anchor+n.at),offset)
   if(hit){
    points++;combo++;longest=Math.max(longest,combo)
    burst(hero.position.x,n.y,22)
@@ -670,7 +699,7 @@ function judge(){
   }
   next++;hud()
   if(!hit||combo%10===0){
-   cue.textContent=hit?combo+' 连击！':'跑调啦 ↘'
+   cue.textContent=hit?combo+' 连击！':(offset>0?'唱高啦 ↗':'唱低啦 ↘')
    cue.style.color=hit?'#fff1a9':'#ffd6dd';cue.hidden=false;cue.until=time+.43
   }
  }
@@ -689,7 +718,7 @@ function flight(){
  }
  y=heightAt(time);hero.position.y=y
  const kick=motion?Math.max(0,1-(time-motion.at)/.18)*motion.dir:0
- const v=velocityAt(time)
+ const v=velocityAt()
  hero.rotation.z=.34*Math.tanh(v*.077)+kick*.105+.022*Math.sin(elapsed*4)
  deer.rotation.z=-.12*kick
  deer.position.y=.34-.14*kick

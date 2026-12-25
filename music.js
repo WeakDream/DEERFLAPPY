@@ -93,15 +93,43 @@ function pulse(i,t){
   pluck(t,hz,hz,.118,.55,'triangle')
  }
 }
-function note(n,hit,t){
+// Stay on the missed side of the written pitch. A brief gain dip and
+// register jump mimic a voice crack without clipping the audio output.
+function missSound(n,offset,t){
+ const high=offset>0
+ const amount=Math.min(1,Math.abs(offset)/6)
+ const len=Math.min(high?.28:.31,n.length-.105)
+ const pitch=semi=>n.hz*2**(semi/12)
+ const peak=high?8+7*amount:-7-8*amount
+ const contour=high?[2,5,peak,peak-4,peak-1]:[-2,-4,peak,peak+3,peak]
+ const osc=ctx.createOscillator(),gain=ctx.createGain()
+ osc.type=high?'triangle':'sawtooth'
+ const filter=ctx.createBiquadFilter()
+ filter.type='lowpass';filter.frequency.value=high?2800:750
+ filter.Q.value=high?.6:1.4
+ const wobble=ctx.createOscillator(),depth=ctx.createGain()
+ wobble.frequency.value=high?18:11
+ depth.gain.value=high?42:73
+ wobble.connect(depth).connect(osc.detune)
+ const [start,bend,crack,rebound,end]=contour.map(pitch)
+ osc.frequency.setValueAtTime(start,t)
+ osc.frequency.exponentialRampToValueAtTime(bend,t+len*.26)
+ osc.frequency.exponentialRampToValueAtTime(crack,t+len*.31)
+ osc.frequency.exponentialRampToValueAtTime(rebound,t+len*.60)
+ osc.frequency.exponentialRampToValueAtTime(end,t+len)
+ const level=high?.127:.18
+ gain.gain.setValueAtTime(0,t)
+ gain.gain.linearRampToValueAtTime(level,t+.008)
+ gain.gain.linearRampToValueAtTime(level*.15,t+len*.27)
+ gain.gain.linearRampToValueAtTime(level,t+len*.35)
+ gain.gain.exponentialRampToValueAtTime(.0001,t+len)
+ osc.connect(filter).connect(gain).connect(master)
+ for(const source of [osc,wobble]){source.start(t);source.stop(t+len)}
+}
+function note(n,hit,t,offset){
  if(!ctx||muted)return
+ if(!hit)return missSound(n,offset,t)
  const {hz,part}=n
- if(!hit){
-  // A short flat "wah" on this beat only.
-  pluck(t,hz*.944,hz*.66,.205,.34,'triangle')
-  pluck(t,hz*.949,hz*.67,.09,.29)
-  return
- }
  const accent=n.beat%4===0,sustain=Math.max(.64,Math.min(2.45,n.length/.52))
  const bus=ctx.createGain(),wet=ctx.createGain()
  bus.gain.value=[.85,.66,.74,.92][part]

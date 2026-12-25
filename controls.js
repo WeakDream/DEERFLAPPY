@@ -14,7 +14,7 @@ function setHold(active,at){
  if(active){
   pending=null
   y=heightAt(at)
-  motion={from:y,at,velocity:0,dir:0}
+  motion={from:y,at,steps:0,dir:0}
   pool.forEach(t=>t.visible=false)
   burst(hero.position.x,y,18)
  }else{
