@@ -52,7 +52,7 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
-<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按悬停</p><button class="play" id="start">▶　开始飞行</button></main>
+<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　转调时双按悬停</p><button class="play" id="start">▶　开始飞行</button></main>
 <div id="power" hidden></div><div id="hint" hidden></div>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
@@ -221,7 +221,8 @@ function pluck(at,hz,end,vol,len,type='sine'){
 // Use the accompaniment's root and fifth, never the lead melody cursor.
 let lastHit=-Infinity,holdGain,holdVoices
 function rootAtPlayhead(){
- return bass[Math.max(0,Math.floor(beatAt(songClock()-anchor)/4))%32]
+ const beat=Math.max(0,beatAt(songClock()-anchor))
+ return bass[Math.floor(beat/4)%32]*keyRatio(beat)
 }
 function strike(dir){
  if(!ctx||muted)return
@@ -271,6 +272,7 @@ const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
 function harmony(i,t){
  const bar=Math.floor(i/4)%32,root=bass[bar]
  const chord=root===87.31?[174.61,220,261.63]:root===116.54?[174.61,233.08,293.66]:[164.81,196,233.08]
+ for(let k=0;k<chord.length;k++)chord[k]*=keyRatio(i)
  const beat=i%4,solo=route[passageAt(beatTime(i))].part
  if(beat===0){
   for(const f of chord){
@@ -297,11 +299,6 @@ function harmony(i,t){
   pluck(t+fastBeat/2,f*4,f*4,.016,.072)
  }
 }
-function boostSound(){
- if(!ctx||muted)return
- const t=ctx.currentTime,root=rootAtPlayhead()
- for(const [i,r] of [2,3,4].entries())pluck(t+i*.042,root*r,root*r,.058,.19)
-}
 function twinSound(n,hit,t,offset){
  if(!ctx||muted)return
  if(hit){
@@ -324,12 +321,19 @@ function twinSound(n,hit,t,offset){
 }
 function pulse(i,t){
  if(i>=128&&ctx&&!muted)harmony(i,t)
+ const ratio=keyRatio(i)
+ // Anticipate the next key with its dominant on the last beat of the phrase.
+ if(i>=0&&i<255&&i%32===31&&ctx&&!muted){
+  const root=130.81*keyRatio(i+1),len=i<128?beatLength:fastBeat
+  for(const r of [1,1.25992,1.49831])pluck(t,root*r,root*r,.054,len*1.1,'triangle')
+  if(holding&&holdVoices)tuneHold(root,t)
+ }
  i%=128
- if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4],t)
+ if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4]*ratio,t)
  if(!ctx||muted)return
  tapSound(t,i%2?.13:.06)
  if(i>=0&&i%2===0){
-  let hz=bass[Math.floor(i/4)]*(i%4===2?1.5:1)
+  let hz=bass[Math.floor(i/4)]*ratio*(i%4===2?1.5:1)
   pluck(t,hz,hz,.118,.55,'triangle')
  }
 }
@@ -476,9 +480,27 @@ function passageAt(t){
  return i
 }
 for(const n of song)n.part=route[passageAt(n.at)].part
-// Pickups follow sustained notes, giving time for a pair of taps.
-const twinBeats=new Set([7,15,23,32,47,64,80,94,104,112])
-for(const n of song)n.twin=twinBeats.has(n.beat%128)
+// Each phrase ends in a sustained note. The paired star signals an upcoming
+// key change, independently of the shorter instrument changes in the encore.
+const keyNames=['F','G','F','G','A','G','A','B♭']
+const transpositions=[0,2,0,2,4,2,4,5]
+function keyRatio(beat){
+ return 2**(transpositions[Math.max(0,Math.min(7,Math.floor(beat/32)))]/12)
+}
+const changes=[]
+song.forEach((n,i)=>{
+ n.hz*=keyRatio(n.beat)
+ const after=song[i+1]
+ if(after&&Math.floor(after.beat/32)>Math.floor(n.beat/32)){
+  n.twin=true
+  n.changeAt=after.at
+  n.key=keyNames[Math.floor(after.beat/32)]
+  changes.push(n)
+ }
+})
+function transitionAt(t){
+ return changes.find(n=>t>=n.at-1.35&&t<n.changeAt)
+}
 
 </script><script>
 // Keep each finger assigned to its starting half, even if it slips across center.
@@ -514,9 +536,14 @@ function renderControls(){
 }
 function setHold(active,at){
  if(active===holding)return
+ if(active){
+  pending=null
+  const turn=transitionAt(at)
+  if(!turn||charge<chargeMax||at>turn.at+.085)return
+  heldStar=turn;charge=0;showPower()
+ }
  holding=active
  if(active){
-  pending=null;lastTap=null
   y=heightAt(at)
   motion={from:y,at,steps:0,dir:0}
   pool.forEach(t=>t.visible=false)
@@ -527,12 +554,12 @@ function setHold(active,at){
  resetDrag();holdSound(active)
 }
 function clearControls(){
- lastTap=null;fingers.clear();pressed.clear();pending=null;setHold(false);renderControls()
+ fingers.clear();pressed.clear();pending=null;setHold(false);renderControls()
 }
 // A short chord window prevents the earlier finger from nudging the player.
 // Backdate a single impulse to the actual touch, including a quick tap.
 function flushPending(now,force=false){
- if(pending&&(force||now-pending.at>=.034)){
+ if(pending&&(force||now-pending.at>=(transitionAt(now)?.075:.034))){
   push(pending.dir,pending.at)
   pending=null
  }
@@ -702,10 +729,10 @@ let snow=new T.BufferGeometry();snow.setAttribute('position',new T.BufferAttribu
 let world=0,passage=0,span,state='home',time=-lead,elapsed=0,muted=false,bestValue=0
 let points=0,combo=0,longest=0,next=0,tick=-4,idx=0,anchor=0,captionAt=0
 let y=0,motion=null,contact=-1
-let charge=0,lastTap=null,lastPair=-Infinity,lastBoost=-Infinity,twins=0
+let charge=0,twins=0,heldStar=null
 const chargeMax=5
 function showPower(){
- power.textContent=charge===chargeMax?'⚡ 双击冲刺':'⚡ '+charge+' / '+chargeMax
+ power.textContent=charge===chargeMax?'❄ 悬停就绪':'❄ '+charge+' / '+chargeMax
  power.classList.toggle('ready',charge===chargeMax)
 }
 const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
@@ -734,14 +761,14 @@ function caption(){
   if(ctx)echo.delayTime.setValueAtTime((replay?fastBeat:beatLength)/2,ctx.currentTime)
  }
  const label=launch?'ENCORE　·　192 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
- cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'高潮 · 双指滑动已解锁':planet.textContent+' · '+instrument.textContent)
+ cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'高潮 · 悬停时可滑动':planet.textContent+' · '+instrument.textContent)
  track.textContent=replay?'♫　高潮　192 BPM':'♫　首遍　138 BPM'
 
 }
 function begin(){
  initAudio();clearControls();controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
- charge=twins=0;lastPair=lastBoost=-Infinity;hint.hidden=true;power.hidden=false
+ charge=twins=0;heldStar=null;hint.hidden=true;power.hidden=false
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
  for(const o of [...pool,...items,...sparks,demo])o.visible=false
  home.hidden=true;meter.hidden=pause.hidden=score.hidden=false
@@ -752,41 +779,31 @@ start.onclick=begin
 // Count whole impulses so even after many taps equal braking reaches exact zero.
 const maxSteps=4
 // Ramp up over 90 ms, brake immediately. Integrate the ramp so input timing
-// stays independent of refresh rate. The bonus adds a finite burst of travel.
+// stays independent of refresh rate.
 function velocityAt(t=time){
  if(!motion)return 0
- const {steps,initial=0,at,ramp=0,dash=0}=motion
+ const {steps,initial=0,at,ramp=0}=motion
  const age=Math.max(0,t-at)
  const base=steps*speedStep
- const u=Math.min(1,age/.23)
- return base+(ramp?(initial-base)*Math.max(0,1-age/ramp):0)+dash*6*u*(1-u)/.23
+ return base+(ramp?(initial-base)*Math.max(0,1-age/ramp):0)
 }
 function heightAt(t){
  if(!motion)return 0
- const {steps,initial=0,at,from,ramp=0,dash=0}=motion
- const age=Math.max(0,t-at),span=Math.min(age,ramp),u=Math.min(1,age/.23)
- return from+steps*speedStep*age+(ramp?(initial-steps*speedStep)*span*(1-span/(2*ramp)):0)+dash*u*u*(3-2*u)
+ const {steps,initial=0,at,from,ramp=0}=motion
+ const age=Math.max(0,t-at),span=Math.min(age,ramp)
+ return from+steps*speedStep*age+(ramp?(initial-steps*speedStep)*span*(1-span/(2*ramp)):0)
 }
 function push(dir,at=songClock()-anchor){
  if(state!=='run'||holding)return
  y=heightAt(at)
  const prev=motion?.steps??0
  const steps=T.MathUtils.clamp(prev+dir,-maxSteps,maxSteps)
- const pair=lastTap?.dir===dir&&at-lastTap.at<=.295
- lastTap=pair?null:{at,dir}
- if(pair)lastPair=at
- const boosted=pair&&charge===chargeMax
- if(boosted){
-  charge=0;lastBoost=at;showPower()
-  boostSound()
- }
- const initial=T.MathUtils.clamp(velocityAt(at),-maxSteps,maxSteps)
- const ramp=dir*prev<0?0:pair?.038:.09
- const dash=boosted?dir*.76*T.MathUtils.clamp((4.6-dir*y)/1.55,0,1):0
- motion={from:y,at,steps,dir,initial,ramp,dash}
+ const initial=velocityAt(at)
+ const ramp=dir*prev<0?0:prev===0?.09:.04
+ motion={from:y,at,steps,dir,initial,ramp}
  const t=pool[idx++%pool.length]
  placeTree(t,dir,at)
- burst(t.position.x,t.position.y,boosted?34:14);strike(dir)
+ burst(t.position.x,t.position.y,14);strike(dir)
 }
 sound.onclick=()=>{
  muted=!muted
@@ -805,7 +822,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速，反向逐档刹车。<br>同侧快速点两下接青色双星。<br>连吃 5 星攒一次冲刺，同侧双击释放。<br>双按悬停，首遍只能定高。<br>第二遍加速，双指一起上下滑可追星。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
+help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速，反向逐档刹车。<br>连吃 5 星攒一次悬停。<br>看到转调提示，对准青色双星按住两侧。<br>首遍只能定高，松开结束。<br>第二遍加速，双指一起上下滑可追星。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -826,30 +843,29 @@ function judge(){
  // with a short grace period for late catches.
  while(next<song.length){
   const n=song[next],delta=n.at-time
-  const charged=n.at-lastBoost<.9
-  if(delta>(n.twin&&charged?.36:.11))break
-  if(Math.abs(n.y-y)<(charged?1.86:n.twin?1.33:1.04))contact=next
+  if(delta>.11)break
+  const twin=n.twin&&(charge===chargeMax||heldStar===n)
+  if(Math.abs(n.y-y)<(twin?1.42:1.04)&&(!twin||holding&&heldStar===n))contact=next
   if(delta>.035)break
-  const paired=n.at-lastPair<.9
-  const hit=contact===next&&(!n.twin||paired)
+  const hit=contact===next
   if(!hit&&delta>-.085)break
   const offset=y-n.y
   const when=Math.max(songClock(),anchor+n.at)
   note(n,hit,when,offset)
-  if(n.twin)twinSound(n,hit,when,offset)
+  if(twin)twinSound(n,hit,when,offset)
   if(hit){
-   if(n.twin)twins++
+   if(twin)twins++
    charge=Math.min(chargeMax,charge+1)
    points++;combo++;longest=Math.max(longest,combo)
-   burst(hero.position.x,n.twin&&charged?y:n.y,n.twin?32:22)
+   burst(hero.position.x,n.y,twin?32:22)
   }else{
    combo=0
    if(charge<chargeMax)charge=0
    burst(hero.position.x,n.y,9,true)
   }
   next++;hud()
-  if(!hit||n.twin||combo%10===0){
-   cue.textContent=n.twin?(hit?'双星命中！':'双星漏接'):hit?combo+' 连击！':(offset>0?'唱高啦 ↗':'唱低啦 ↘')
+  if(!hit||twin||combo%10===0){
+   cue.textContent=twin?(hit?'双星命中！':'双星漏接'):hit?combo+' 连击！':(offset>0?'唱高啦 ↗':'唱低啦 ↘')
    cue.style.color=hit?'#fff1a9':'#ffd6dd';cue.hidden=false;cue.until=time+.43
   }
  }
@@ -886,18 +902,16 @@ function flight(){
  if(time<-.12&&!motion){
   cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点左侧 ↑　'+Math.ceil(-time/beatLength)
  }else if(Math.abs(y)>4.15&&y*v>0){
-  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent='双按急停'
+  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点右侧 ↓':'点左侧 ↑'
  }else if(!cue.until||time>cue.until)cue.hidden=true
  judge()
- const upcoming=song[next]
- const twinSoon=upcoming?.twin&&upcoming.at-time<.9
- const boosting=time-lastBoost<.45
- hint.hidden=!twinSoon&&!boosting
- if(!hint.hidden){
-  const label=boosting?'⚡ 冲刺！':upcoming.at-lastPair<.9?'✦ 双击就绪':'✦ 同侧双击'
+ const turn=transitionAt(time)
+ hint.hidden=!turn
+ if(turn){
+  const action=holding&&heldStar===turn?'悬停中':charge===chargeMax&&turn.at>=time-.085?(holding?'松开再双按':'双指按住'):'即将转调'
+  const label=action+'  ·  '+keyNames[Math.floor(turn.beat/32)]+' → '+turn.key
   if(hint.textContent!==label)hint.textContent=label
  }
- if(boosting)burst(hero.position.x-hero.scale.x*2,y,2)
  const speed=span*(mobile?.44:.32)
  const travel=t=>beatAt(t)*beatLength
  for(let t of pool)if(t.visible){
@@ -909,13 +923,12 @@ function flight(){
  items.forEach((o,i)=>{
   const n=song[next+i]
   if(!n||(n.beat*beatLength-travel(time))*speed>span*.715+.55){o.visible=false;return}
-  const pull=n.twin&&contact===next&&!i&&n.at-lastBoost<.9
-  const starY=pull?THREE.MathUtils.lerp(n.y,y,T.MathUtils.clamp(1-(n.at-time)/.36,0,1)):n.y
-  o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,starY,.85)
+  const twin=n.twin&&(charge===chargeMax||heldStar===n)
+  o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,n.y,.85)
   o.rotation.z=Math.sin(elapsed*3+n.beat)*.13
   o.scale.setScalar(Math.min(1,span*.105))
-  o.userData.outline.visible=o.userData.body.visible=!n.twin
-  o.userData.twin.visible=n.twin
+  o.userData.outline.visible=o.userData.body.visible=!twin
+  o.userData.twin.visible=twin
   o.userData.ring.visible=i===0
   if(!i)o.userData.ring.scale.setScalar(1.14+.13*Math.cos((n.beat-beatAt(time))*2*pi))
  })
