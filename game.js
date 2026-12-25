@@ -10,61 +10,13 @@ function ball(p,col,x,y,z,w,h=w,d=w,geo=sphere){
  let mat=mats[col]??=(col[0]=='!'?new T.MeshBasicMaterial({color:col.slice(1)}):new T.MeshStandardMaterial({color:col,roughness:.58}))
  let o=add(p,new T.Mesh(geo,mat),x,y,z);o.scale.set(w,h,d);return o}
 const red='#e31632',white='#fff9ec',brown='#a04522',tan='#df803b',black='#23142a',gold='#ffae17',mint='#008973'
-const hero=group(scene),s=group(hero,0,-.94),deer=group(hero,-.49,.34)
-s.rotation.y=-.29;deer.rotation.y=-.57
-ball(s,red,-.38,0,0,1.44,.66,.7)
-ball(s,black,-.92,0,0,.32,.68,.705)
-ball(s,gold,-.92,0,.68,.19,.21,.05)
-for(let k of [-1,1]){
- ball(s,red,-1.78,-k*.18,k*.27,.72,.32,.31).rotation.z=k*.21
- ball(s,black,-2.32,-k*.29,k*.27,.33,.43,.32).rotation.z=-.46
- ball(s,red,.73,-.26,k*.61,1,.286,.28).rotation.z=-.15
- ball(s,white,1.5,-.38,k*.61,.18,.31,.31)
- ball(s,mint,1.83,-.37,k*.61,.37,.29,.29)}
-let head=group(s,1.12,.26)
-ball(head,white,.14,-.06,0,.96,.87,.89)
-ball(head,'#ffb586',.45,.18,0,.73,.65,.78)
-for(let k of [-1,1]){
- ball(head,white,.82,-.23,k*.28,.48,.32,.48)
- ball(head,black,1.04,.24,k*.38,.083,.125,.09)
- ball(head,white,.97,.46,k*.38,.087,.073,.18)
- ball(head,'#fc7968',.89,.02,k*.56,.16,.095,.13)}
-ball(head,'#fc8964',1.23,.04,0,.23,.19,.22)
-ball(head,red,-.26,.93,0,.84,.66,.81).rotation.z=.36
-ball(head,red,-.84,.84,0,.61,.32,.39).rotation.z=.44
-ball(head,white,-1.34,.53,0,.26)
-ball(head,white,.03,.64,0,1.03,.278,1.03).rotation.z=-.14
-ball(deer,tan,0,-.24,0,.54,.73,.48)
-ball(deer,'#ffd598',.29,-.3,.2,.3,.53,.32)
-for(let k of [-1,1]){
- ball(deer,tan,-.22,-.69,k*.57,.35,.43,.22)
- ball(deer,black,-.13,-.99,k*.61,.29,.23,.22)
- ball(deer,tan,.49,-.19,k*.46,.56,.17,.18).rotation.z=-.29
- ball(deer,brown,.91,-.31,k*.46,.19,.19,.185)}
-ball(deer,red,-1,.06,0,1.18,.155,.135).rotation.z=-.12
-ball(deer,red,-1,-.09,0,.94,.13,.14).rotation.z=.09
-ball(deer,red,0,.097,0,.63,.225,.61)
-ball(deer,gold,.46,-.02,.44,.154)
-let face=group(deer,0,.78)
-ball(face,tan,0,0,0,.95,.82,.91)
-for(let k of [-1,1]){
- ball(face,tan,-.17,.41,k*.93,.29,.26,.49).rotation.x=-k*.44
- ball(face,'#ffad84',.02,.44,k*1.01,.17,.15,.33).rotation.x=-k*.44
- let horn=group(face,-.16,.51,k*.49)
- ball(horn,brown,0,.44,k*.13,.117,.58,.12).rotation.x=k*.32
- ball(horn,brown,0,.46,k*.37,.102,.33,.105).rotation.x=k*1.1
- ball(horn,brown,0,.76,k*.08,.095,.27,.095).rotation.x=-k*.64
- ball(face,black,.77,.08,k*.46,.114,.174,.125)
- ball(face,white,.846,.15,k*.51,.044)
- ball(face,'#f48156',.62,-.16,k*.62,.13,.089,.12)}
-ball(face,'#ffe1ab',.79,-.218,0,.46,.35,.53)
-ball(face,red,1.18,-.044,0,.238,.204,.245)
-ball(face,white,1.33,.044,.12,.042)
+const hero=group(scene)
 let shape=new T.Shape()
 for(let i=0;i<10;i++){let a=i*pi/5,R=i%2?.51:1;shape[i?'lineTo':'moveTo'](Math.sin(a)*R,Math.cos(a)*R)}
 shape.closePath()
 let starGeo=new T.ExtrudeGeometry(shape,{depth:.19,bevelThickness:.09,bevelSize:.065,bevelSegments:3})
 function star(p,x,y,r){return ball(p,gold,x,y,0,r,r,r,starGeo)}
+const animateFamily=buildFamily(hero)
 // Branch tiers continue beyond the viewport even with the tip at the opposite edge.
 // Batch repeated geometry by material to keep rapid volleys inexpensive on mobile.
 function tree(){
@@ -97,7 +49,7 @@ function placeTree(t,dir,at){
  t.visible=true;t.rotation.z=dir>0?0:pi
  const width=Math.min(1,span*.098)
  t.scale.set(width,Math.max(.72,width),width)
- t.position.set(hero.position.x,y-dir*hero.scale.x*1.7,-.45)
+ t.position.set(hero.position.x,y-dir*hero.scale.x*1.97,-.45)
  t.userData={at,dir,base:t.position.y}
 }
 const items=Array.from({length:12},()=>{
@@ -172,7 +124,7 @@ function animateBrake(){
  })
 }
 function sizeHero(){
- hero.scale.setScalar(Math.min(.37,span*.048))
+ hero.scale.setScalar(Math.min(.37,span*.046))
  hero.position.x=-span*.215
 }
 function hud(){
@@ -324,10 +276,7 @@ function flight(){
  const kick=motion?Math.max(0,1-(time-motion.at)/.18)*motion.dir:0
  const v=velocityAt()
  hero.rotation.z=.34*Math.tanh(v*.077)+kick*.105+.022*Math.sin(elapsed*4)
- deer.rotation.z=-.12*kick
- deer.position.y=.34-.14*kick
- head.rotation.z+=.13*kick
- face.rotation.z+=.105*kick
+ animateFamily(elapsed,kick)
  if(holding)hero.rotation.z=0
  animateBrake()
  if(outOfFrame()){finish(false);return}
@@ -398,14 +347,15 @@ function frame(now){
  flakes[i]-=dt*(.5+i%7*.18);flakes[i+1]-=dt*(.5+i%5*.2)
  if(flakes[i]<-24)flakes[i]+=48;if(flakes[i+1]<-6)flakes[i+1]+=12}
  snow.attributes.position.needsUpdate=true;snow.setDrawRange(0,450)
- face.rotation.z=.055*Math.sin(3*a);head.rotation.z=.06*Math.cos(3*a)
+
  if(state==='home'){
- let z=Math.min(span*(mobile?.132:.074),mobile?.97:1.22)
- hero.scale.setScalar(z);hero.position.set(mobile?0:span*.197,(mobile?-2:.24)+.135*Math.sin(a*2),0)
+ animateFamily(a,0)
+ let z=Math.min(span*(mobile?.107:.052),mobile?.93:1.17)
+ hero.scale.setScalar(z);hero.position.set(mobile?0:span*.24,(mobile?-2.23:.24)+.135*Math.sin(a*2),0)
  hero.rotation.z=.113+.036*Math.sin(a*2)
  demo.scale.setScalar(z*1.08);demo.position.set(hero.position.x-.37*z,hero.position.y-2*z,-.7)
  }else flight()
- if(Math.random()<dt*26)burst(hero.position.x-2.25*hero.scale.x,hero.position.y-hero.scale.x*(1+2*hero.rotation.z)+Math.random()*.3,1)
+ if(Math.random()<dt*26)burst(hero.position.x-4.1*hero.scale.x,hero.position.y-hero.scale.x*(1+2*hero.rotation.z)+Math.random()*.3,1)
  for(let o of sparks)if(o.visible){
  let u=o.userData;u.life-=dt;o.visible=u.life>0
  o.position.x+=dt*u.vx;o.position.y+=dt*u.vy;o.scale.setScalar(u.life*.099)}

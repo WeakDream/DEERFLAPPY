@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>圣诞星跃 · Jingle Orbit</title>
+<title>圣诞星跃 · 全家出发</title>
 <style>
 *{box-sizing:border-box;user-select:none}body{margin:0;background:#101638;color:#fff9e7;font: bold 16px "Microsoft Yahei",sans-serif;overflow:hidden;touch-action:none}
 canvas,#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
@@ -11,7 +11,7 @@ nav{display:flex;gap:10px}svg{width:22px;fill:none;stroke:currentColor;stroke-wi
 #place{background:#101637aa;padding:6px 12px;border-radius:30px;display:flex;align-items:center;gap:12px;font-size:17px}#place i{width:30px;height:30px;background:linear-gradient(150deg,#fff8aa,#ff9475 65%,#b64675);border-radius:50%;transform:rotate(-28deg);margin:0 5px}
 i:after{content:"";display:block;width:44px;height:8px;border:2px solid #ffe9ba;border-top:0;border-radius:50%;margin:10px -9px}
 #instrument{border-left:1px solid #ffffff50;padding-left:12px;color:#a4ebe9;font-size:14px}
-main{position:fixed;left:6%;top:49%;transform:translateY(-50%);width:45%;text-align:center}
+main{position:fixed;left:2%;top:49%;transform:translateY(-50%);width:45%;text-align:center}
 small{display:block;letter-spacing:.36em;font:bold clamp(12px,1.25vw,22px) Georgia;color:#ffde8c;letter-spacing:.32em}
 h1{margin:.07em 0 .17em;white-space:nowrap;font-size:min(10vw,19vh);letter-spacing:.006em;transform:rotate(-5deg) skew(-6deg);font-weight:1000;text-shadow:0 .055em #dd9d80,0 .095em #852951,0 .14em .18em #0f123d;-webkit-text-stroke:.028em}
 b{color:#ffda65;text-shadow:0 .055em #ec823a,0 .095em #922d4e,0 .14em .18em #0f123d}
@@ -56,7 +56,7 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
-<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按急停</p><button class="play" id="start">▶　开始飞行</button></main>
+<main id="home"><small>✦　全 家 出 发　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按急停</p><button class="play" id="start">▶　开始飞行</button></main>
 <div id="slidePower" class="ready" hidden>↕ 单指滑动</div><div id="hint" hidden></div>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
@@ -65,4 +65,4 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 <div id="controls" hidden><div id="upPad">↑</div><span id="lockLabel" hidden>❄ 悬停</span><div id="downPad">↓</div></div>
 <div id="cue" hidden></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
-<script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="controls.js"></script><script src="game.js"></script></html>
+<script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="controls.js"></script><script src="family.js"></script><script src="game.js"></script></html>
