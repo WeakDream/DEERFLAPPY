@@ -145,11 +145,10 @@ function begin(){
 }
 start.onclick=begin
 
-// One tap adds one third of the original 10.53 world units/s.
 // Count whole impulses so even after many taps equal braking reaches exact zero.
-const impulse=10.53/3
+const maxSteps=4
 function velocityAt(){
- return (motion?.steps??0)*impulse
+ return (motion?.steps??0)*speedStep
 }
 function heightAt(t){
  return motion?motion.from+velocityAt()*Math.max(0,t-motion.at):0
@@ -157,7 +156,7 @@ function heightAt(t){
 function push(dir,at=songClock()-anchor){
  if(state!=='run'||holding)return
  y=heightAt(at)
- const steps=T.MathUtils.clamp((motion?.steps??0)+dir,-10,10)
+ const steps=T.MathUtils.clamp((motion?.steps??0)+dir,-maxSteps,maxSteps)
  motion={from:y,at,steps,dir}
  const t=pool[idx++%pool.length]
  placeTree(t,dir,at)
@@ -180,7 +179,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速飞行，连点加速，反向逐档刹车。<br>两侧一起按住可悬停，松开后再点起飞。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
+help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速，最多 4 档，反向逐档刹车。<br>两侧一起按住可悬停，松开后再点起飞。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -253,8 +252,8 @@ function flight(){
  if(time>=duration){finish(true);return}
  if(time<-.12&&!motion){
   cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点左侧 ↑　'+Math.ceil(-time/beatLength)
- }else if(Math.abs(y)>4.95){
-  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点右侧 ↓':'点左侧 ↑'
+ }else if(Math.abs(y)>4.15&&y*v>0){
+  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent='双按急停'
  }else if(!cue.until||time>cue.until)cue.hidden=true
  judge()
  const speed=span*(mobile?.44:.32)
