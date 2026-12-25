@@ -691,13 +691,12 @@ function buildFamily(hero){
  }
  for(const [x,h] of [[-4.22,-.11],[.24,-.26]])dot(sled,trim,x,h,.66,.13)
  function rider(x,y,z,role,color){
-  const kid=role==='girl',mom=role==='mom'
+  const mom=role==='mom'
   const body=group(sled,x,y,z)
   const head=group(body,0,0,.04)
-  head.rotation.y=kid?.33:.2
-  if(kid)body.scale.setScalar(.9)
+  head.rotation.y=.2
   ball(body,color,0,-1,0,.59,.79,.45)
-  ball(body,kid?red:cream,0,-.66,0,.61,.205,.49)
+  ball(body,cream,0,-.66,0,.61,.205,.49)
   dot(body,trim,.11,-.88,.465,.076)
   if(mom)ball(head,hair,-.04,-.14,-.23,.8,.98,.49)
   ball(head,hair,0,.13,-.11,.756,.77,.63)
@@ -705,14 +704,8 @@ function buildFamily(hero){
   for(const k of [-1,1]){
    dot(head,peach,.681*k,-.095,.09,.122)
    ball(head,'#ff806f',.398*k,-.216,.547,.122,.066,.036)
-   if(kid){
-    dot(head,hair,k*.72,.03,-.04,.235)
-    dot(head,red,k*.645,.23,.16,.102)
-    line(head,ink,.031,[[k*.365,-.102,.642],[k*.26,-.047,.67],[k*.16,-.096,.678]])
-   }else{
-    eye(head,.273*k,-.067,.642,.069)
-    ball(head,hair,.265*k,.115,.636,.107,.029,.025).rotation.z=-k*.11
-   }
+   eye(head,.273*k,-.067,.642,.069)
+   ball(head,hair,.265*k,.115,.636,.107,.029,.025).rotation.z=-k*.11
    if(mom){
     ball(head,hair,k*.655,.036,.15,.12,.51,.21)
     ball(head,ink,k*.296,-.036,.736,.249,.187,.24,new T.TorusGeometry(1,.128,7,32))
@@ -722,29 +715,20 @@ function buildFamily(hero){
    ball(head,ink,0,-.012,.738,.088,.034,.032)
    bow(head,-.53,.57,.362)
   }
-  if(kid){
-   for(let i=-3;i<=3;i++)ball(head,hair,i*.164,.475,.533-Math.abs(i)*.036,.112,.255+.024*Math.cos(i*3),.099).rotation.z=.11*i
-   ball(head,dark,0,-.294,.66,.168,.136,.048)
-   ball(head,'#fa5767',0,-.348,.699,.108,.056,.016)
-   ball(head,red,0,.76,-.05,.57,.38,.53)
-   ball(head,white,0,.657,.08,.665,.133,.58)
-   dot(head,white,-.19,1.11,.02,.177)
-  }else{
-   ball(head,hair,-.22,.519,.416,.527,.245,.225).rotation.z=.32
-   ball(head,hair,.452,.447,.365,.318,.233,.196).rotation.z=-.68
-   line(head,dark,.026,[[-.145,-.25,.657],[0,-.322,.659],[.145,-.25,.657]])
-  }
+  ball(head,hair,-.22,.519,.416,.527,.245,.225).rotation.z=.32
+  ball(head,hair,.452,.447,.365,.318,.233,.196).rotation.z=-.68
+  line(head,dark,.026,[[-.145,-.25,.657],[0,-.322,.659],[.145,-.25,.657]])
   return head
  }
  const dad=rider(-2.08,1.01,-.38,'dad',red)
  const mom=rider(-3.36,.635,.01,'mom',pine)
- const girl=rider(-.735,.46,.255,'girl','#f9484d')
+ const wool='#ffda66'
  // Mittens, reins and tug lines.
- ball(sled,red,-.43,-.444,.835,.487,.146,.165).rotation.z=.33
+ ball(sled,wool,-.47,-.423,.835,.467,.165,.174).rotation.z=.33
  for(const k of [-1,1]){
   const h=-.29+k*.105
   line(hero,k>0?trim:dark,.038,[[-.11,h,.89],[.79,h-.36,.85],[1.76,h-.42,.81],[2.84,h+.03,.76]])
-  dot(sled,pine,-.076,h,.89,.155)
+  dot(sled,peach,-.096,h,.89,.132)
  }
  ball(sled,pine,-3.849,-.277,.58,.21,.2,.15)
  ball(sled,red,-2.344,-.496,.65,.202,.16,.126)
@@ -767,6 +751,59 @@ function buildFamily(hero){
   mesh.scale.set(...scale)
   return mesh
  }
+ // The little driver has her own rounded face and ribbed yellow outfit.
+ const driver=group(sled,-.705,.465,.265)
+ driver.scale.setScalar(.915)
+ const girl=group(driver,0,0,.078)
+ const babyEyes=[]
+ const skin='#ffc195'
+ sculpt(driver,[0,-1,0],[.604,.744,.466],
+  (x,y,z)=>[x,y,z],(x,y)=>tint('#ffce55','#ffed9e',.52+.44*Math.sin(y*92)),72)
+ ball(driver,wool,0,-.657,0,.623,.197,.5)
+ for(const k of [-1,1]){
+  dot(girl,skin,k*.68,-.052,.023,.124)
+  ball(girl,'#f18d6d',k*.709,-.044,.113,.058,.076,.032)
+ }
+ sculpt(girl,[0,-.014,.04],[.709,.686,.642],
+  (x,y,z)=>[x*(1+.066*Math.exp(-16*(y+.32)**2)),y,z*(1-.05*y)],
+  (x,y,z)=>tint(skin,'#ff8474',Math.exp(-22*((Math.abs(x)-.585)**2+1.82*(y+.321)**2))*Math.max(0,z)),66)
+ for(const k of [-1,1]){
+  const iris=group(girl,k*.273,-.061,.632)
+  iris.rotation.y=k*.359
+  babyEyes.push(iris)
+  ball(iris,'#391e20',0,0,0,.086,.072,.042)
+  ball(iris,'#170e1e',-.01,.014,.026,.064,.055,.029)
+  dot(iris,'!#fffaf3',-.034,.038,.049,.021)
+  line(iris,'#452429',.012,[[-.102*k,.015,0],[0,.057,.024],[.121*k,.044,0]])
+  line(girl,'#6d3b2c',.017,[[.143*k,.117,.662],[.263*k,.151,.622],[.374*k,.133,.57]])
+ }
+ ball(girl,'#ffac80',0,-.209,.663,.082,.056,.059)
+ line(girl,'#923f39',.022,[[-.159,-.338,.591],[-.071,-.373,.595],[0,-.38,.595],[.076,-.369,.593],[.159,-.321,.602]])
+ ball(girl,'#f47568',0,-.393,.586,.087,.033,.036)
+ // Knit the folds into the cap mesh, so individual ribs catch the light.
+ const cap=group(girl,0,.078,-.021)
+ const capProfile=[[.65,.139],[.777,.14],[.808,.23],[.797,.325],[.749,.539],[.656,.756],[.526,.963],[.421,1.059],[.327,1.101],[.21,1.065],[0,1.033]]
+ const knit=new T.LatheGeometry(capProfile.map(([r,y])=>new T.Vector2(r,y)),240)
+ const pos=knit.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  const rib=1+.008*Math.cos(60*Math.atan2(x,z))
+  pos.setXYZ(i,x*rib-.127*y*y,y+.116*z-.038*x,z*rib*.94)
+ }
+ knit.computeVertexNormals()
+ ball(cap,wool,0,0,0,1,1,1,knit)
+ const hem=ball(cap,'#ffdf75',0,.193,0,.762,.716,.736,new T.TorusGeometry(1,.078,10,72))
+ hem.rotation.x=pi/2-.11
+ hem.rotation.z=-.04
+ for(let i=0;i<3;i++)line(girl,hair,.012+i*.003,[[.02+i*.031,.38,.579],[-.013+i*.032,.283,.662],[-.119+i*.04,.162+.037*i,.686]])
+ const flower=group(cap,-.38,.884,.471)
+ flower.rotation.y=-.34
+ flower.rotation.x=-.48
+ for(let i=0;i<5;i++){
+  const a=2*pi*i/5
+  ball(flower,'#ffca10',.158*Math.sin(a),.158*Math.cos(a),0,.117,.158,.076).rotation.z=-a
+ }
+ dot(flower,'#ff9328',0,0,.068,.111)
  const honey='#d98c42',butter='#ffdb91',ivory='#fff7ea',seal='#57424a',cocoa='#372537'
  function tuft(p,x,y,z,w,h,angle,base,tip){
   const lock=sculpt(p,[x,y,z],[w,h,w*.79],
@@ -936,7 +973,11 @@ function buildFamily(hero){
   cat.rotation.z=.108*Math.sin(t*2.66)-.145*kick-.077
   cat.rotation.y=.172+.128*Math.cos(t*1.62)
   cat.position.y=1.038+.037*Math.sin(step-.9)
-  girl.rotation.z=.07*Math.sin(3*t)+.135*kick
+  girl.rotation.z=-.238+.065*Math.sin(3*t)+.135*kick
+  girl.rotation.y=.121+.127*Math.cos(t*1.56)
+  girl.rotation.x=.052+.032*Math.sin(step)
+  flower.rotation.z=.114*Math.sin(4*t)
+  for(const e of babyEyes)e.scale.y=1-.94*Math.max(0,1-Math.abs(t%3.75-2.63)/.092)
   mom.rotation.z=.049*Math.sin(3*t+.9)-.06
   dad.rotation.z=.052*Math.cos(3*t)+.065
  }
