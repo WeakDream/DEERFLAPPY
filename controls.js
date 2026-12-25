@@ -1,6 +1,6 @@
 // Keep each finger assigned to its starting half, even if it slips across center.
 const pressed=new Map(),fingers=new Map()
-// Only finger displacement after the encore starts can move the clamped pair.
+// Two sides start the reward. During it, one or two fingers can steer.
 let dragStart=null,sliding=false,slideEnd=0
 const slideSeconds=6
 function endSlide(){
@@ -8,6 +8,7 @@ function endSlide(){
  sliding=false
  resetDrag();showPower()
  slideTransition(false)
+ if(holding&&new Set(pressed.values()).size<2)setHold(false)
 }
 function updateSlide(){
  if(!sliding)return
@@ -17,32 +18,34 @@ function updateSlide(){
  if(slidePower.textContent!==label)slidePower.textContent=label
  slidePower.classList.toggle('ending',left<1.5)
 }
-// Spend only at a new two-finger hold, or on the downbeat if that hold
-// bridges into the encore. Re-anchoring a pointer never spends a second charge.
+// Check both when a hold starts and when its hit fills the meter.
 function activateSlide(){
  if(!holding||sliding||fingers.size!==2||slideCharge<slideMax)return
  slideCharge=0
  rebound=0
  slideEnd=songClock()+slideSeconds
  sliding=true
+ resetDrag()
+ updateSlide()
  slideTransition(true)
  showPower()
 }
 function midpoint(){
- if(fingers.size!==2)return null
- const [a,b]=fingers.values()
- return (a+b)/2
+ if(!fingers.size)return null
+ let total=0
+ for(const value of fingers.values())total+=value
+ return total/fingers.size
 }
 function resetDrag(){
  const center=midpoint()
- dragStart=holding&&sliding&&time>=encoreAt&&center!==null?{center,y}:null
- lockLabel.textContent=dragStart?'↕ 双指滑动':'❄ 悬停'
+ dragStart=holding&&sliding&&center!==null?{center,y}:null
+ lockLabel.textContent=dragStart?'↕ 单指可滑':'❄ 悬停'
 }
 function slideFinger(e){
  if(!fingers.has(e.pointerId))return
  fingers.set(e.pointerId,e.clientY)
  if(sliding&&songClock()>=slideEnd)endSlide()
- if(!sliding||!holding||time<encoreAt||!dragStart||state!=='run')return
+ if(!sliding||!holding||!dragStart||state!=='run')return
  const delta=dragStart.center-midpoint()
  const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
  motion.from=y=dest
@@ -61,16 +64,16 @@ function setHold(active,at){
  if(active)pending=null
  holding=active
  if(active){
-  if(at>=encoreAt)activateSlide()
   y=heightAt(at)
   motion={from:y,at,steps:0,dir:0}
+  activateSlide()
   pool.forEach(t=>t.visible=false)
   burst(hero.position.x,y,18)
  }else{
   endSlide()
   braces.forEach(t=>t.visible=false)
  }
- resetDrag();holdSound(active)
+ resetDrag();holdSound(active);renderControls()
 }
 function clearControls(){
  fingers.clear();pressed.clear();pending=null;setHold(false);renderControls()
@@ -88,6 +91,7 @@ function press(id,dir){
  const at=playTime()
  flushPending(at)
  pressed.set(id,dir)
+ if(sliding){renderControls();return}
  if(new Set(pressed.values()).size===2)setHold(true,at)
  else{
   flushPending(at,true)
@@ -101,6 +105,10 @@ function release(id,cancelled=false){
  if(pending?.id===id){
   if(cancelled)pending=null
   else flushPending(playTime(),true)
+ }
+ if(sliding){
+  if(fingers.size){renderControls();return}
+  endSlide()
  }
  if(new Set(pressed.values()).size<2)setHold(false)
  renderControls()

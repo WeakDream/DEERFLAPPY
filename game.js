@@ -125,7 +125,7 @@ let slideCharge=0
 function showPower(){
  if(sliding){slidePower.classList.add('ready');return}
  slidePower.classList.remove('ending')
- slidePower.textContent=slideCharge===slideMax?'↕ 滑动就绪':'↕ '+slideCharge+' / '+slideMax
+ slidePower.textContent=slideCharge===slideMax?'双按滑动':'↕ '+slideCharge+' / '+slideMax
  slidePower.classList.toggle('ready',sliding||slideCharge===slideMax)
 }
 const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
@@ -159,7 +159,7 @@ function slideTransition(on){
  slowStart=now
  slowCue.classList.toggle('leaving',!on)
  slowTitle.textContent=on?'滑动开启':'滑动结束'
- slowDetail.textContent=on?'6 秒 · 双指上下滑动':holding?'松开后轻点起飞':'轻点恢复飞行'
+ slowDetail.textContent=on?'6 秒 · 可松开一指':holding?'松开后轻点起飞':'轻点恢复飞行'
  slowCue.hidden=false
  slowCue.style.opacity=0
 }
@@ -183,12 +183,10 @@ function caption(){
  cin.hidden=false
  const replay=time>=encoreAt,launch=route[passage].beat===128
  if(launch||passage===0){
-  if(launch)activateSlide()
-  resetDrag()
   if(ctx)echo.delayTime.setValueAtTime((replay?fastBeat:beatLength)/2,ctx.currentTime)
  }
  const label=launch?'ENCORE　·　192 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
- cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?(sliding?'高潮 · 双指滑动已激活':'高潮 · 10 连击充能'):planet.textContent+' · '+instrument.textContent)
+ cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?(sliding?'高潮 · 滑动中':'高潮 · 加速重奏'):planet.textContent+' · '+instrument.textContent)
  track.textContent=replay?'♫　高潮　192 BPM':'♫　首遍　138 BPM'
 
 }
@@ -256,7 +254,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>10 连击攒一次滑动，高潮双按时激活 6 秒。<br>键盘可用 ← → 或 A D。','知道了')
+help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>两遍都能滑，10 连击后双按激活 6 秒。<br>松开一指继续滑，全部松开结束。<br>键盘可用 ← → 或 A D。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -295,7 +293,10 @@ function judge(){
    if(twin)twins++
    const wasReady=slideCharge===slideMax
    if(!sliding)slideCharge=Math.min(slideMax,slideCharge+1)
-   if(!wasReady&&slideCharge===slideMax)slidePower.animate([{transform:"scale(1.18)"},{transform:"scale(1)"}],350)
+   if(!wasReady&&slideCharge===slideMax){
+    activateSlide()
+    slidePower.animate([{transform:"scale(1.18)"},{transform:"scale(1)"}],350)
+   }
    points++;combo++;longest=Math.max(longest,combo)
    burst(hero.position.x,n.y,twin?32:22)
   }else{
@@ -353,7 +354,7 @@ function flight(){
  let label=''
  if(turnSoon){
   const aligned=Math.abs(upcoming.y-y)<1.42
-  if(aligned)label=holding?'对准双星 · 保持双按':'青色双星 · 双按急停'
+  if(aligned)label=sliding?'对准双星 · 稳住':holding?'对准双星 · 保持双按':'青色双星 · 双按急停'
   else if(sliding)label=upcoming.y>y?'向上滑至双星 ↑':'向下滑至双星 ↓'
   else label='靠近双星再急停'
  }
