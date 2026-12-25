@@ -67,6 +67,24 @@ function passageAt(t){
  return i
 }
 for(const n of song)n.part=route[passageAt(n.at)].part
-// Pickups follow sustained notes, giving time for a pair of taps.
-const twinBeats=new Set([7,15,23,32,47,64,80,94,104,112])
-for(const n of song)n.twin=twinBeats.has(n.beat%128)
+// Each phrase ends in a sustained note. The paired star signals an upcoming
+// key change, independently of the shorter instrument changes in the encore.
+const keyNames=['F','G','F','G','A','G','A','B♭']
+const transpositions=[0,2,0,2,4,2,4,5]
+function keyRatio(beat){
+ return 2**(transpositions[Math.max(0,Math.min(7,Math.floor(beat/32)))]/12)
+}
+const changes=[]
+song.forEach((n,i)=>{
+ n.hz*=keyRatio(n.beat)
+ const after=song[i+1]
+ if(after&&Math.floor(after.beat/32)>Math.floor(n.beat/32)){
+  n.twin=true
+  n.changeAt=after.at
+  n.key=keyNames[Math.floor(after.beat/32)]
+  changes.push(n)
+ }
+})
+function transitionAt(t){
+ return changes.find(n=>t>=n.at-1.35&&t<n.changeAt)
+}

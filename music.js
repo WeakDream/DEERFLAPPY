@@ -39,7 +39,8 @@ function pluck(at,hz,end,vol,len,type='sine'){
 // Use the accompaniment's root and fifth, never the lead melody cursor.
 let lastHit=-Infinity,holdGain,holdVoices
 function rootAtPlayhead(){
- return bass[Math.max(0,Math.floor(beatAt(songClock()-anchor)/4))%32]
+ const beat=Math.max(0,beatAt(songClock()-anchor))
+ return bass[Math.floor(beat/4)%32]*keyRatio(beat)
 }
 function strike(dir){
  if(!ctx||muted)return
@@ -89,6 +90,7 @@ const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
 function harmony(i,t){
  const bar=Math.floor(i/4)%32,root=bass[bar]
  const chord=root===87.31?[174.61,220,261.63]:root===116.54?[174.61,233.08,293.66]:[164.81,196,233.08]
+ for(let k=0;k<chord.length;k++)chord[k]*=keyRatio(i)
  const beat=i%4,solo=route[passageAt(beatTime(i))].part
  if(beat===0){
   for(const f of chord){
@@ -115,11 +117,6 @@ function harmony(i,t){
   pluck(t+fastBeat/2,f*4,f*4,.016,.072)
  }
 }
-function boostSound(){
- if(!ctx||muted)return
- const t=ctx.currentTime,root=rootAtPlayhead()
- for(const [i,r] of [2,3,4].entries())pluck(t+i*.042,root*r,root*r,.058,.19)
-}
 function twinSound(n,hit,t,offset){
  if(!ctx||muted)return
  if(hit){
@@ -142,12 +139,19 @@ function twinSound(n,hit,t,offset){
 }
 function pulse(i,t){
  if(i>=128&&ctx&&!muted)harmony(i,t)
+ const ratio=keyRatio(i)
+ // Anticipate the next key with its dominant on the last beat of the phrase.
+ if(i>=0&&i<255&&i%32===31&&ctx&&!muted){
+  const root=130.81*keyRatio(i+1),len=i<128?beatLength:fastBeat
+  for(const r of [1,1.25992,1.49831])pluck(t,root*r,root*r,.054,len*1.1,'triangle')
+  if(holding&&holdVoices)tuneHold(root,t)
+ }
  i%=128
- if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4],t)
+ if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4]*ratio,t)
  if(!ctx||muted)return
  tapSound(t,i%2?.13:.06)
  if(i>=0&&i%2===0){
-  let hz=bass[Math.floor(i/4)]*(i%4===2?1.5:1)
+  let hz=bass[Math.floor(i/4)]*ratio*(i%4===2?1.5:1)
   pluck(t,hz,hz,.118,.55,'triangle')
  }
 }

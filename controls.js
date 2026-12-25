@@ -31,9 +31,14 @@ function renderControls(){
 }
 function setHold(active,at){
  if(active===holding)return
+ if(active){
+  pending=null
+  const turn=transitionAt(at)
+  if(!turn||charge<chargeMax||at>turn.at+.085)return
+  heldStar=turn;charge=0;showPower()
+ }
  holding=active
  if(active){
-  pending=null;lastTap=null
   y=heightAt(at)
   motion={from:y,at,steps:0,dir:0}
   pool.forEach(t=>t.visible=false)
@@ -44,12 +49,12 @@ function setHold(active,at){
  resetDrag();holdSound(active)
 }
 function clearControls(){
- lastTap=null;fingers.clear();pressed.clear();pending=null;setHold(false);renderControls()
+ fingers.clear();pressed.clear();pending=null;setHold(false);renderControls()
 }
 // A short chord window prevents the earlier finger from nudging the player.
 // Backdate a single impulse to the actual touch, including a quick tap.
 function flushPending(now,force=false){
- if(pending&&(force||now-pending.at>=.034)){
+ if(pending&&(force||now-pending.at>=(transitionAt(now)?.075:.034))){
   push(pending.dir,pending.at)
   pending=null
  }
