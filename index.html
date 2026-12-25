@@ -34,16 +34,24 @@ dialog{background:#142049f5;color:ivory;border:1px solid #91dcea66;text-align:ce
 #sky{overflow:hidden}
 @media(max-width:640px){#instrument{display:none}header{top:2%}#score{top:8%;font-size:17px}#score span{font-size:12px}#cin{bottom:9%}#track{letter-spacing:0}}
 @media(max-height:520px){header{top:1.5%}button:not(.play){min-width:32px;height:32px}#place{padding:2px 12px;font-size:13px}#cin{bottom:1%}footer{bottom:2%}#instrument{display:none}main p{margin:1.25em 0}#score{top:2%}}
-@media(max-width:800px){body:has(#cin:not([hidden])) footer{visibility:hidden}}</style>
+@media(max-width:800px){body:has(#cin:not([hidden])) footer{visibility:hidden}}
+#controls{position:fixed;top:70%;inset-inline:3%;display:flex;justify-content:space-between;pointer-events:none;align-items:center}
+#controls div{display:grid;place-items:center;border:1px solid #fff8;border-radius:50%;width:clamp(38px,6vw,60px);aspect-ratio:1;background:#1524486b;color:#fff9de;font:700 24px Arial;transition:background .08s,transform .08s}
+#controls .lit{background:#ffcc64e6;color:#292145;box-shadow:0 0 16px #ffdc8880;transform:scale(.92)}
+#lockLabel{border:1px solid #9cf4f999;background:#0c2446b8;border-radius:20px;padding:6px 14px;color:#b4fcff;letter-spacing:.15em;font-size:14px}
+body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
+@media(max-width:420px){main p{letter-spacing:0;font-size:12px}}
+</style>
 <div id="sky"></div><canvas id="view"></canvas>
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
-<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>上屏下压　·　下屏上托　·　连点加速</p><button class="play" id="start">▶　开始飞行</button></main>
+<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按悬停</p><button class="play" id="start">▶　开始飞行</button></main>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
 <div id="meter" hidden><div id="fill"></div></div>
+<div id="controls" hidden><div id="upPad">↑</div><span id="lockLabel" hidden>❄ 悬停</span><div id="downPad">↓</div></div>
 <div id="cue" hidden></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
-<script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="game.js"></script></html>
+<script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="controls.js"></script><script src="game.js"></script></html>

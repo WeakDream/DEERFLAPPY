@@ -65,17 +65,41 @@ for(let i=0;i<10;i++){let a=i*pi/5,R=i%2?.51:1;shape[i?'lineTo':'moveTo'](Math.s
 shape.closePath()
 let starGeo=new T.ExtrudeGeometry(shape,{depth:.19,bevelThickness:.09,bevelSize:.065,bevelSegments:3})
 function star(p,x,y,r){return ball(p,gold,x,y,0,r,r,r,starGeo)}
+// Branch tiers continue beyond the viewport even with the tip at the opposite edge.
+// Batch repeated geometry by material to keep rapid volleys inexpensive on mobile.
 function tree(){
- let t=group(scene)
+ const t=group(scene),branches=group(t)
  star(t,0,0,.28)
- for(let i=0;i<5;i++){
- let w=.55+i*.14,y=-.78-i*.63
- ball(t,i%2?'#006653':mint,0,y,0,w,1.36,w,cone)
- ball(t,white,0,y+.18,0,w*.78,1.07,w*.78,cone)
- for(let k=-1;k<=1;k++)ball(t,[red,gold,'!#ffff97'][(i+k+1)%3],w*k*.61,y-.48,w*(k?.59:.86),.09)}
+ for(let i=0;i<25;i++){
+  const w=.55+1.12*(1-Math.exp(-i*.134)),y=-.78-i*.79
+  ball(branches,i%2?'#006653':mint,0,y,0,w,1.65,w,cone)
+  ball(branches,white,0,y+.22,0,w*.815,1.32,w*.815,cone)
+  for(let k=-1;k<=1;k++){
+   const theta=k*.82+.12*Math.sin(i*3)
+   ball(branches,[red,gold,'!#ffff97'][(i+k+1)%3],w*.89*Math.sin(theta),y-.65,w*.905*Math.cos(theta),.096)
+  }
+ }
+ const batches=new Map()
+ for(const b of branches.children){
+  if(!batches.has(b.material))batches.set(b.material,[])
+  batches.get(b.material).push(b)
+ }
+ for(const batch of batches.values()){
+  const mesh=new T.InstancedMesh(batch[0].geometry,batch[0].material,batch.length)
+  batch.forEach((b,i)=>{b.updateMatrix();mesh.setMatrixAt(i,b.matrix)})
+  t.add(mesh)
+ }
+ t.remove(branches)
  return t
 }
-const demo=tree(),pool=Array.from({length:8},tree)
+const demo=tree(),pool=Array.from({length:8},tree),braces=[tree(),tree()]
+function placeTree(t,dir,at){
+ t.visible=true;t.rotation.z=dir>0?0:pi
+ const width=Math.min(1,span*.098)
+ t.scale.set(width,Math.max(.72,width),width)
+ t.position.set(hero.position.x,y-dir*hero.scale.x*1.7,-.45)
+ t.userData={at,dir,base:t.position.y}
+}
 const items=Array.from({length:12},()=>{
  const item=group(scene)
  const outline=ball(item,'!#8b462b',0,0,-.11,.389,.389,.3,starGeo)
@@ -112,7 +136,7 @@ function caption(){
  track.textContent='♫　'+(passage>=4?'尾声':passage>=2?'副歌':'主歌')+'　'+(passage%4+1)+' / 4'
 }
 function begin(){
- initAudio()
+ initAudio();clearControls();controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
  for(const o of [...pool,...items,...sparks,demo])o.visible=false
@@ -130,25 +154,22 @@ function velocityAt(t){
 function heightAt(t){
  return motion?motion.from+(motion.velocity-velocityAt(t))/drag:0
 }
-function push(dir){
- if(state!=='run')return
- const at=songClock()-anchor
+function push(dir,at=songClock()-anchor){
+ if(state!=='run'||holding)return
  y=heightAt(at)
  const velocity=T.MathUtils.clamp(velocityAt(at)+dir*impulse,-38,38)
  motion={from:y,at,velocity,dir}
  const t=pool[idx++%pool.length]
- t.visible=true;t.rotation.z=dir>0?0:pi;t.scale.setScalar(Math.min(1,span*.103))
- t.position.set(hero.position.x,y-dir*hero.scale.x*1.58,-.45)
- t.userData={at,dir,base:t.position.y}
- burst(t.position.x,t.position.y,14);strike()
+ placeTree(t,dir,at)
+ burst(t.position.x,t.position.y,14);strike(dir)
 }
-window.onpointerdown=e=>{if(!e.target.closest('button,dialog')&&e.button===0)push(e.clientY<H/2?-1:1)}
 sound.onclick=()=>{
  muted=!muted
  if(ctx)output.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.012)
  waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')
 }
 function show(title,msg,label,action){
+ clearControls()
  const old=state
  if(old==='run')ctx?.suspend()
  state='paused';heading.textContent=title;info.innerHTML=msg;ok.textContent=label;modal.showModal()
@@ -159,13 +180,8 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点上半屏下压，点下半屏上托。<br>也可按 ↓ 和 ↑。连点不断加速，<br>反向点能刹车，松手后滑行减速。<br>漏星会跑调，连推可能飞出画面。<br>完整飞出上沿或下沿才会失败。','知道了')
+help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>连点加速，反向点刹车。<br>两侧一起按住可悬停，松开后再点起飞。<br>键盘可用 ← → 或 A D。<br>漏星会跑调，完全飞出画面才会失败。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
-window.onkeydown=e=>{
- if(e.repeat||modal.open)return
- if(e.key==='Escape'&&state==='run')pause.click()
- if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();push(e.key==='ArrowUp'?1:-1)}
-}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
 function outOfFrame(){
@@ -174,7 +190,7 @@ function outOfFrame(){
  return bounds.min.y>6||bounds.max.y< -6
 }
 function finish(clear){
- state='ended'
+ state='ended';controls.hidden=true
  bestValue=Math.max(bestValue,points);try{localStorage.jingleBest=bestValue}catch{}
  hud();cue.hidden=cin.hidden=true
  let title=clear?(points===song.length?'完美演奏！':'曲终 · 圣诞快乐'):(y>0?'飞出了画面上沿':'掉出了画面下沿')
@@ -207,6 +223,7 @@ function judge(){
 }
 function flight(){
  time=songClock()-anchor
+ flushPending(time)
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
  const age=time-captionAt
@@ -224,12 +241,19 @@ function flight(){
  deer.position.y=.34-.14*kick
  head.rotation.z+=.13*kick
  face.rotation.z+=.105*kick
+ if(holding){
+  hero.rotation.z=0
+  braces.forEach((t,i)=>{
+   placeTree(t,i?-1:1,time)
+   t.position.y-=t.userData.dir*(.12+.028*Math.sin(elapsed*5))
+  })
+ }
  if(outOfFrame()){finish(false);return}
  if(time>=duration){finish(true);return}
  if(time<-.12&&!motion){
-  cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点下屏 ↑　'+Math.ceil(-time/beatLength)
+  cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点左侧 ↑　'+Math.ceil(-time/beatLength)
  }else if(Math.abs(y)>4.95){
-  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点上屏 ↓':'点下屏 ↑'
+  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点右侧 ↓':'点左侧 ↑'
  }else if(!cue.until||time>cue.until)cue.hidden=true
  judge()
  const speed=span*(mobile?.44:.32)
@@ -282,5 +306,5 @@ function frame(now){
  o.position.x+=dt*u.vx;o.position.y+=dt*u.vy;o.scale.setScalar(u.life*.099)}
  panels();renderer.render(scene,cam)
 }
-resize();window.onresize=resize;hud();pool.concat(items).forEach(o=>o.visible=false)
+resize();window.onresize=resize;hud();pool.concat(items,braces).forEach(o=>o.visible=false)
 requestAnimationFrame(frame)

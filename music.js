@@ -36,9 +36,48 @@ function pluck(at,hz,end,vol,len,type='sine'){
  g.gain.exponentialRampToValueAtTime(.0001,at+len)
  o.connect(g).connect(master);o.start(at);o.stop(at+len)
 }
-function strike(){
+// Use the accompaniment's root and fifth, never the lead melody cursor.
+let lastHit=-Infinity,holdGain,holdVoices
+function rootAtPlayhead(){
+ return bass[Math.max(0,Math.min(31,Math.floor((songClock()-anchor)/(4*beatLength))))]
+}
+function strike(dir){
  if(!ctx||muted)return
- tapSound(ctx.currentTime,.21);pluck(ctx.currentTime,190,65,.115,.135)
+ const now=ctx.currentTime,gap=now-lastHit
+ if(gap<.044)return
+ lastHit=now
+ const strength=.36+.64*Math.min(1,gap/.24)
+ const hz=rootAtPlayhead()*(dir>0?2:3)
+ tapSound(now,.075*strength)
+ pluck(now,hz,hz,.072*strength,.165)
+ pluck(now,hz*2,hz*2,.016*strength,.092)
+}
+function holdSound(active){
+ if(!ctx)return
+ if(!holdGain){
+  holdGain=ctx.createGain();holdGain.gain.value=0;holdGain.connect(master)
+  holdVoices=[2,3].map(ratio=>{
+   const osc=ctx.createOscillator()
+   osc.frequency.value=rootAtPlayhead()*ratio
+   osc.connect(holdGain);osc.start()
+   return osc
+  })
+ }
+ const t=ctx.currentTime
+ holdGain.gain.setTargetAtTime(active?.021:0,t,active?.045:.033)
+ if(active){
+  tuneHold(rootAtPlayhead(),t)
+  if(!muted&&t-lastHit>.1){
+   tapSound(t,.06)
+   lastHit=t
+  }
+ }
+}
+function tuneHold(root,t){
+ holdVoices.forEach((voice,i)=>{
+  voice.frequency.cancelScheduledValues(t)
+  voice.frequency.setTargetAtTime(root*(2+i),t,.018)
+ })
 }
 // Soft pulse and bass outline the meter under the four solo voices.
 const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
@@ -46,6 +85,7 @@ const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,130.81,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,87.31]
 function pulse(i,t){
+ if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4],t)
  if(!ctx||muted)return
  tapSound(t,i%2?.13:.06)
  if(i>=0&&i%2===0){

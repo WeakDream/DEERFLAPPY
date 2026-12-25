@@ -34,16 +34,24 @@ dialog{background:#142049f5;color:ivory;border:1px solid #91dcea66;text-align:ce
 #sky{overflow:hidden}
 @media(max-width:640px){#instrument{display:none}header{top:2%}#score{top:8%;font-size:17px}#score span{font-size:12px}#cin{bottom:9%}#track{letter-spacing:0}}
 @media(max-height:520px){header{top:1.5%}button:not(.play){min-width:32px;height:32px}#place{padding:2px 12px;font-size:13px}#cin{bottom:1%}footer{bottom:2%}#instrument{display:none}main p{margin:1.25em 0}#score{top:2%}}
-@media(max-width:800px){body:has(#cin:not([hidden])) footer{visibility:hidden}}</style>
+@media(max-width:800px){body:has(#cin:not([hidden])) footer{visibility:hidden}}
+#controls{position:fixed;top:70%;inset-inline:3%;display:flex;justify-content:space-between;pointer-events:none;align-items:center}
+#controls div{display:grid;place-items:center;border:1px solid #fff8;border-radius:50%;width:clamp(38px,6vw,60px);aspect-ratio:1;background:#1524486b;color:#fff9de;font:700 24px Arial;transition:background .08s,transform .08s}
+#controls .lit{background:#ffcc64e6;color:#292145;box-shadow:0 0 16px #ffdc8880;transform:scale(.92)}
+#lockLabel{border:1px solid #9cf4f999;background:#0c2446b8;border-radius:20px;padding:6px 14px;color:#b4fcff;letter-spacing:.15em;font-size:14px}
+body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
+@media(max-width:420px){main p{letter-spacing:0;font-size:12px}}
+</style>
 <div id="sky"></div><canvas id="view"></canvas>
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
-<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>上屏下压　·　下屏上托　·　连点加速</p><button class="play" id="start">▶　开始飞行</button></main>
+<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按悬停</p><button class="play" id="start">▶　开始飞行</button></main>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
 <div id="meter" hidden><div id="fill"></div></div>
+<div id="controls" hidden><div id="upPad">↑</div><span id="lockLabel" hidden>❄ 悬停</span><div id="downPad">↓</div></div>
 <div id="cue" hidden></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
 <script>
@@ -200,9 +208,48 @@ function pluck(at,hz,end,vol,len,type='sine'){
  g.gain.exponentialRampToValueAtTime(.0001,at+len)
  o.connect(g).connect(master);o.start(at);o.stop(at+len)
 }
-function strike(){
+// Use the accompaniment's root and fifth, never the lead melody cursor.
+let lastHit=-Infinity,holdGain,holdVoices
+function rootAtPlayhead(){
+ return bass[Math.max(0,Math.min(31,Math.floor((songClock()-anchor)/(4*beatLength))))]
+}
+function strike(dir){
  if(!ctx||muted)return
- tapSound(ctx.currentTime,.21);pluck(ctx.currentTime,190,65,.115,.135)
+ const now=ctx.currentTime,gap=now-lastHit
+ if(gap<.044)return
+ lastHit=now
+ const strength=.36+.64*Math.min(1,gap/.24)
+ const hz=rootAtPlayhead()*(dir>0?2:3)
+ tapSound(now,.075*strength)
+ pluck(now,hz,hz,.072*strength,.165)
+ pluck(now,hz*2,hz*2,.016*strength,.092)
+}
+function holdSound(active){
+ if(!ctx)return
+ if(!holdGain){
+  holdGain=ctx.createGain();holdGain.gain.value=0;holdGain.connect(master)
+  holdVoices=[2,3].map(ratio=>{
+   const osc=ctx.createOscillator()
+   osc.frequency.value=rootAtPlayhead()*ratio
+   osc.connect(holdGain);osc.start()
+   return osc
+  })
+ }
+ const t=ctx.currentTime
+ holdGain.gain.setTargetAtTime(active?.021:0,t,active?.045:.033)
+ if(active){
+  tuneHold(rootAtPlayhead(),t)
+  if(!muted&&t-lastHit>.1){
+   tapSound(t,.06)
+   lastHit=t
+  }
+ }
+}
+function tuneHold(root,t){
+ holdVoices.forEach((voice,i)=>{
+  voice.frequency.cancelScheduledValues(t)
+  voice.frequency.setTargetAtTime(root*(2+i),t,.018)
+ })
 }
 // Soft pulse and bass outline the meter under the four solo voices.
 const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
@@ -210,6 +257,7 @@ const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,130.81,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,87.31]
 function pulse(i,t){
+ if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4],t)
  if(!ctx||muted)return
  tapSound(t,i%2?.13:.06)
  if(i>=0&&i%2===0){
@@ -328,6 +376,82 @@ function passageAt(t){
 for(const n of song)n.part=route[passageAt(n.at)].part
 
 </script><script>
+// Keep each finger assigned to its starting half, even if it slips across center.
+const pressed=new Map()
+const keyDirs={ArrowLeft:1,KeyA:1,ArrowRight:-1,KeyD:-1}
+let pending=null,holding=false
+function renderControls(){
+ const dirs=new Set(pressed.values())
+ upPad.classList.toggle('lit',dirs.has(1))
+ downPad.classList.toggle('lit',dirs.has(-1))
+ lockLabel.hidden=!holding
+}
+function setHold(active,at){
+ if(active===holding)return
+ holding=active
+ if(active){
+  pending=null
+  y=heightAt(at)
+  motion={from:y,at,velocity:0,dir:0}
+  pool.forEach(t=>t.visible=false)
+  burst(hero.position.x,y,18)
+ }else{
+  braces.forEach(t=>t.visible=false)
+ }
+ holdSound(active)
+}
+function clearControls(){
+ pressed.clear();pending=null;setHold(false);renderControls()
+}
+// A short chord window prevents the earlier finger from nudging the player.
+// Backdate a single impulse to the actual touch, including a quick tap.
+function flushPending(now,force=false){
+ if(pending&&(force||now-pending.at>=.046)){
+  push(pending.dir,pending.at)
+  pending=null
+ }
+}
+function press(id,dir){
+ if(state!=='run'||pressed.has(id))return
+ const at=songClock()-anchor
+ flushPending(at)
+ pressed.set(id,dir)
+ if(new Set(pressed.values()).size===2)setHold(true,at)
+ else{
+  flushPending(at,true)
+  pending={id,dir,at}
+ }
+ renderControls()
+}
+function release(id,cancelled=false){
+ if(!pressed.delete(id))return
+ if(pending?.id===id){
+  if(cancelled)pending=null
+  else flushPending(songClock()-anchor,true)
+ }
+ if(new Set(pressed.values()).size<2)setHold(false)
+ renderControls()
+}
+window.addEventListener('pointerdown',e=>{
+ if(state!=='run'||e.button!==0||e.target.closest('button,dialog'))return
+ e.preventDefault()
+ document.body.setPointerCapture(e.pointerId)
+ press(e.pointerId,e.clientX<innerWidth/2?1:-1)
+})
+window.addEventListener('pointerup',e=>release(e.pointerId))
+for(const name of ['pointercancel','lostpointercapture']){
+ window.addEventListener(name,e=>release(e.pointerId,true))
+}
+window.addEventListener('keydown',e=>{
+ if(e.repeat||modal.open||state!=='run')return
+ if(e.code==='Escape')pause.click()
+ if(keyDirs[e.code]){e.preventDefault();press(e.code,keyDirs[e.code])}
+})
+window.addEventListener('keyup',e=>release(e.code))
+window.addEventListener('blur',clearControls)
+window.addEventListener('contextmenu',e=>{if(state==='run')e.preventDefault()})
+
+</script><script>
 const T=THREE,scene=new T.Scene(),cam=new T.OrthographicCamera(-10,10,6,-6,.1,100),renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:true})
 cam.position.z=30
 scene.add(new T.HemisphereLight(0xfff4eb,0xa6baff,1.75))
@@ -395,17 +519,41 @@ for(let i=0;i<10;i++){let a=i*pi/5,R=i%2?.51:1;shape[i?'lineTo':'moveTo'](Math.s
 shape.closePath()
 let starGeo=new T.ExtrudeGeometry(shape,{depth:.19,bevelThickness:.09,bevelSize:.065,bevelSegments:3})
 function star(p,x,y,r){return ball(p,gold,x,y,0,r,r,r,starGeo)}
+// Branch tiers continue beyond the viewport even with the tip at the opposite edge.
+// Batch repeated geometry by material to keep rapid volleys inexpensive on mobile.
 function tree(){
- let t=group(scene)
+ const t=group(scene),branches=group(t)
  star(t,0,0,.28)
- for(let i=0;i<5;i++){
- let w=.55+i*.14,y=-.78-i*.63
- ball(t,i%2?'#006653':mint,0,y,0,w,1.36,w,cone)
- ball(t,white,0,y+.18,0,w*.78,1.07,w*.78,cone)
- for(let k=-1;k<=1;k++)ball(t,[red,gold,'!#ffff97'][(i+k+1)%3],w*k*.61,y-.48,w*(k?.59:.86),.09)}
+ for(let i=0;i<25;i++){
+  const w=.55+1.12*(1-Math.exp(-i*.134)),y=-.78-i*.79
+  ball(branches,i%2?'#006653':mint,0,y,0,w,1.65,w,cone)
+  ball(branches,white,0,y+.22,0,w*.815,1.32,w*.815,cone)
+  for(let k=-1;k<=1;k++){
+   const theta=k*.82+.12*Math.sin(i*3)
+   ball(branches,[red,gold,'!#ffff97'][(i+k+1)%3],w*.89*Math.sin(theta),y-.65,w*.905*Math.cos(theta),.096)
+  }
+ }
+ const batches=new Map()
+ for(const b of branches.children){
+  if(!batches.has(b.material))batches.set(b.material,[])
+  batches.get(b.material).push(b)
+ }
+ for(const batch of batches.values()){
+  const mesh=new T.InstancedMesh(batch[0].geometry,batch[0].material,batch.length)
+  batch.forEach((b,i)=>{b.updateMatrix();mesh.setMatrixAt(i,b.matrix)})
+  t.add(mesh)
+ }
+ t.remove(branches)
  return t
 }
-const demo=tree(),pool=Array.from({length:8},tree)
+const demo=tree(),pool=Array.from({length:8},tree),braces=[tree(),tree()]
+function placeTree(t,dir,at){
+ t.visible=true;t.rotation.z=dir>0?0:pi
+ const width=Math.min(1,span*.098)
+ t.scale.set(width,Math.max(.72,width),width)
+ t.position.set(hero.position.x,y-dir*hero.scale.x*1.7,-.45)
+ t.userData={at,dir,base:t.position.y}
+}
 const items=Array.from({length:12},()=>{
  const item=group(scene)
  const outline=ball(item,'!#8b462b',0,0,-.11,.389,.389,.3,starGeo)
@@ -442,7 +590,7 @@ function caption(){
  track.textContent='♫　'+(passage>=4?'尾声':passage>=2?'副歌':'主歌')+'　'+(passage%4+1)+' / 4'
 }
 function begin(){
- initAudio()
+ initAudio();clearControls();controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
  for(const o of [...pool,...items,...sparks,demo])o.visible=false
@@ -460,25 +608,22 @@ function velocityAt(t){
 function heightAt(t){
  return motion?motion.from+(motion.velocity-velocityAt(t))/drag:0
 }
-function push(dir){
- if(state!=='run')return
- const at=songClock()-anchor
+function push(dir,at=songClock()-anchor){
+ if(state!=='run'||holding)return
  y=heightAt(at)
  const velocity=T.MathUtils.clamp(velocityAt(at)+dir*impulse,-38,38)
  motion={from:y,at,velocity,dir}
  const t=pool[idx++%pool.length]
- t.visible=true;t.rotation.z=dir>0?0:pi;t.scale.setScalar(Math.min(1,span*.103))
- t.position.set(hero.position.x,y-dir*hero.scale.x*1.58,-.45)
- t.userData={at,dir,base:t.position.y}
- burst(t.position.x,t.position.y,14);strike()
+ placeTree(t,dir,at)
+ burst(t.position.x,t.position.y,14);strike(dir)
 }
-window.onpointerdown=e=>{if(!e.target.closest('button,dialog')&&e.button===0)push(e.clientY<H/2?-1:1)}
 sound.onclick=()=>{
  muted=!muted
  if(ctx)output.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.012)
  waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')
 }
 function show(title,msg,label,action){
+ clearControls()
  const old=state
  if(old==='run')ctx?.suspend()
  state='paused';heading.textContent=title;info.innerHTML=msg;ok.textContent=label;modal.showModal()
@@ -489,13 +634,8 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点上半屏下压，点下半屏上托。<br>也可按 ↓ 和 ↑。连点不断加速，<br>反向点能刹车，松手后滑行减速。<br>漏星会跑调，连推可能飞出画面。<br>完整飞出上沿或下沿才会失败。','知道了')
+help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>连点加速，反向点刹车。<br>两侧一起按住可悬停，松开后再点起飞。<br>键盘可用 ← → 或 A D。<br>漏星会跑调，完全飞出画面才会失败。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
-window.onkeydown=e=>{
- if(e.repeat||modal.open)return
- if(e.key==='Escape'&&state==='run')pause.click()
- if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();push(e.key==='ArrowUp'?1:-1)}
-}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
 function outOfFrame(){
@@ -504,7 +644,7 @@ function outOfFrame(){
  return bounds.min.y>6||bounds.max.y< -6
 }
 function finish(clear){
- state='ended'
+ state='ended';controls.hidden=true
  bestValue=Math.max(bestValue,points);try{localStorage.jingleBest=bestValue}catch{}
  hud();cue.hidden=cin.hidden=true
  let title=clear?(points===song.length?'完美演奏！':'曲终 · 圣诞快乐'):(y>0?'飞出了画面上沿':'掉出了画面下沿')
@@ -537,6 +677,7 @@ function judge(){
 }
 function flight(){
  time=songClock()-anchor
+ flushPending(time)
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
  const age=time-captionAt
@@ -554,12 +695,19 @@ function flight(){
  deer.position.y=.34-.14*kick
  head.rotation.z+=.13*kick
  face.rotation.z+=.105*kick
+ if(holding){
+  hero.rotation.z=0
+  braces.forEach((t,i)=>{
+   placeTree(t,i?-1:1,time)
+   t.position.y-=t.userData.dir*(.12+.028*Math.sin(elapsed*5))
+  })
+ }
  if(outOfFrame()){finish(false);return}
  if(time>=duration){finish(true);return}
  if(time<-.12&&!motion){
-  cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点下屏 ↑　'+Math.ceil(-time/beatLength)
+  cue.hidden=false;cue.style.color='#fff3bc';cue.textContent='点左侧 ↑　'+Math.ceil(-time/beatLength)
  }else if(Math.abs(y)>4.95){
-  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点上屏 ↓':'点下屏 ↑'
+  cue.hidden=false;cue.style.color='#ffd6dd';cue.textContent=y>0?'点右侧 ↓':'点左侧 ↑'
  }else if(!cue.until||time>cue.until)cue.hidden=true
  judge()
  const speed=span*(mobile?.44:.32)
@@ -612,7 +760,7 @@ function frame(now){
  o.position.x+=dt*u.vx;o.position.y+=dt*u.vy;o.scale.setScalar(u.life*.099)}
  panels();renderer.render(scene,cam)
 }
-resize();window.onresize=resize;hud();pool.concat(items).forEach(o=>o.visible=false)
+resize();window.onresize=resize;hud();pool.concat(items,braces).forEach(o=>o.visible=false)
 requestAnimationFrame(frame)
 
 </script></html>

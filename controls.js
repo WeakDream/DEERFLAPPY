@@ -1,0 +1,74 @@
+// Keep each finger assigned to its starting half, even if it slips across center.
+const pressed=new Map()
+const keyDirs={ArrowLeft:1,KeyA:1,ArrowRight:-1,KeyD:-1}
+let pending=null,holding=false
+function renderControls(){
+ const dirs=new Set(pressed.values())
+ upPad.classList.toggle('lit',dirs.has(1))
+ downPad.classList.toggle('lit',dirs.has(-1))
+ lockLabel.hidden=!holding
+}
+function setHold(active,at){
+ if(active===holding)return
+ holding=active
+ if(active){
+  pending=null
+  y=heightAt(at)
+  motion={from:y,at,velocity:0,dir:0}
+  pool.forEach(t=>t.visible=false)
+  burst(hero.position.x,y,18)
+ }else{
+  braces.forEach(t=>t.visible=false)
+ }
+ holdSound(active)
+}
+function clearControls(){
+ pressed.clear();pending=null;setHold(false);renderControls()
+}
+// A short chord window prevents the earlier finger from nudging the player.
+// Backdate a single impulse to the actual touch, including a quick tap.
+function flushPending(now,force=false){
+ if(pending&&(force||now-pending.at>=.046)){
+  push(pending.dir,pending.at)
+  pending=null
+ }
+}
+function press(id,dir){
+ if(state!=='run'||pressed.has(id))return
+ const at=songClock()-anchor
+ flushPending(at)
+ pressed.set(id,dir)
+ if(new Set(pressed.values()).size===2)setHold(true,at)
+ else{
+  flushPending(at,true)
+  pending={id,dir,at}
+ }
+ renderControls()
+}
+function release(id,cancelled=false){
+ if(!pressed.delete(id))return
+ if(pending?.id===id){
+  if(cancelled)pending=null
+  else flushPending(songClock()-anchor,true)
+ }
+ if(new Set(pressed.values()).size<2)setHold(false)
+ renderControls()
+}
+window.addEventListener('pointerdown',e=>{
+ if(state!=='run'||e.button!==0||e.target.closest('button,dialog'))return
+ e.preventDefault()
+ document.body.setPointerCapture(e.pointerId)
+ press(e.pointerId,e.clientX<innerWidth/2?1:-1)
+})
+window.addEventListener('pointerup',e=>release(e.pointerId))
+for(const name of ['pointercancel','lostpointercapture']){
+ window.addEventListener(name,e=>release(e.pointerId,true))
+}
+window.addEventListener('keydown',e=>{
+ if(e.repeat||modal.open||state!=='run')return
+ if(e.code==='Escape')pause.click()
+ if(keyDirs[e.code]){e.preventDefault();press(e.code,keyDirs[e.code])}
+})
+window.addEventListener('keyup',e=>release(e.code))
+window.addEventListener('blur',clearControls)
+window.addEventListener('contextmenu',e=>{if(state==='run')e.preventDefault()})
