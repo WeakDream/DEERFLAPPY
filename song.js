@@ -1,3 +1,11 @@
+const wish=new URLSearchParams(location.search).get('song')==='wish'
+const songTitle=wish?'祝你圣诞快乐':'铃儿响叮当'
+const bpm=wish?144:138,encoreBpm=wish?186:192
+const phraseBeats=wish?24:32,roundBeats=phraseBeats*4
+// Each line starts with a pickup, then seven bars and two beats of cadence.
+// H is the upper octave of g.
+const wishVerse='g | C CD Cb | a a a | D DE DC | b g g | E EF ED | C a gg | a D b | C -'
+const wishChorus='g | C C C | b - b | C b a | g - D | E D C | H g gg | a D b | C -'
 // 4/4 in F. Lowercase letters are below middle C in the untransposed score.
 // Each space-separated token takes one beat. A pair shares a beat, '-' sustains.
 const sections=[
@@ -22,57 +30,58 @@ const sections=[
   'F F F F | F E E EE',
   'G G F D | C - - -'
  ]]
-const beatLength=60/138, fastBeat=60/192, lead=4*beatLength
-const encoreAt=128*beatLength,totalBeats=256
-const beatTime=b=>b<128?b*beatLength:encoreAt+(b-128)*fastBeat
-const beatAt=t=>t<encoreAt?t/beatLength:128+(t-encoreAt)/fastBeat
+const beatLength=60/bpm, fastBeat=60/encoreBpm, lead=4*beatLength
+const encoreAt=roundBeats*beatLength,totalBeats=2*roundBeats
+const beatTime=b=>b<roundBeats?b*beatLength:encoreAt+(b-roundBeats)*fastBeat
+const beatAt=t=>t<encoreAt?t/beatLength:roundBeats+(t-encoreAt)/fastBeat
 const duration=beatTime(totalBeats)
 // A single speed step travels one chart unit per beat. Each straight
 // run asks for 0–3 steps; leave one more in reserve for corrections.
 const speedStep=1
 // Straight runs let a two-step launch carry most of a phrase. No hidden
 // plateau before a reversal: each apex now coincides with a playable note.
-const turns=[
+const turns=wish?[[-4,0],...Array.from({length:16},(_,i)=>[2+i*6,i%2?-6:6]),[96,2]]:[
  [-4,0],[3,7],[10,-7],[17,7],[24,-7],[32,8],[39,-6],[47,8],
  [54,-6],[62,8],[68,-5],[73,8],[80,-6],[87,7],[92,-6],[100,8],
- [105,-5],[112,8],[117,-5],[122,8],[124,4],[128,0]
+ [105,-5],[112,8],[117,-5],[122,8],[124,4],[roundBeats,0]
 ]
 function starHeight(beat){
  const i=turns.findIndex(([b])=>b>=beat)
  const [start,a]=turns[i-1],[end,b]=turns[i]
  return (a+(b-a)*(beat-start)/(end-start))*speedStep*beatLength
 }
-const pitches={g:-5,a:-3,b:-1,C:0,D:2,E:4,F:5,G:7,A:9}
+const pitches={g:-5,a:-3,b:-1,C:0,D:2,E:4,F:5,G:7,A:9,H:14}
 const song=[]
-sections.forEach((rows,part)=>rows.forEach((pattern,row)=>{
- const beats=pattern.replace('|','').split(/ +/)
+const phrases=wish?[wishVerse,wishChorus,wishVerse,wishChorus]:sections.map(rows=>rows.join(' '))
+phrases.forEach((pattern,part)=>{
+ const beats=pattern.replaceAll('|','').trim().split(/ +/)
+ if(beats.length!==phraseBeats)throw Error('Check phrase '+part)
  beats.forEach((token,i)=>{
   if(token==='-')return
   Array.from(token).forEach((key,k)=>{
-   const beat=part*32+row*8+i+k/token.length
+   const beat=part*phraseBeats+i+k/token.length
    song.push({at:beat*beatLength,beat,part,keyNote:key,y:starHeight(beat),hz:349.22823*2**(pitches[key]/12)})
   })
  })
- if(beats.length!==8)throw Error('Check phrase '+part+' / '+row)
-}))
+})
 const firstCount=song.length
 // Keep the same scale degrees on the same lanes through key changes.
-const lanes='gabCDEFGA'
-const glideAt=encoreAt-.85
-song.push(...song.map(n=>({...n,y:(lanes.indexOf(n.keyNote)-4)*.88,beat:n.beat+128,at:beatTime(n.beat+128)})))
+const lanes=wish?'gabCDEFGH':'gabCDEFGA'
+const glideAt=encoreAt-(wish?.68:.85)
+song.push(...song.map(n=>({...n,y:(lanes.indexOf(n.keyNote)-4)*.88,beat:n.beat+roundBeats,at:beatTime(n.beat+roundBeats)})))
 function revealLead(n){
- if(n.beat===128)return encoreAt-glideAt
- return n.beat<160?.7:n.beat<192?.62:n.beat<224?.55:.5
+ if(n.beat===roundBeats)return encoreAt-glideAt
+ return [.7,.62,.55,.5][Math.floor(n.beat/phraseBeats)-4]
 }
 function visibleHeight(n,now){
- if(n.beat<128)return n.y
+ if(n.beat<roundBeats)return n.y
  const u=Math.max(0,Math.min(1,(now-n.at+revealLead(n))/.18))
  return n.y*u*u*(3-2*u)
 }
 song.forEach((n,i)=>n.length=(song[i+1]?.at??duration)-n.at)
 // Solos, first coda, then a faster full reprise with two-bar and one-bar cuts.
-const cuts=[0,32,64,96,112,116,120,124]
-for(let b=128;b<totalBeats;b+=b<224?8:4)cuts.push(b)
+const cuts=wish?[0,24,48,72]:[0,32,64,96,112,116,120,124]
+for(let b=roundBeats;b<totalBeats;b+=(b<7*phraseBeats?2:1)*(wish?3:4))cuts.push(b)
 const route=cuts.map((beat,i)=>({beat,at:beatTime(beat),part:i%4}))
 function passageAt(t){
  let i=0
@@ -84,15 +93,15 @@ for(const n of song)n.part=route[passageAt(n.at)].part
 const keyNames=['F','G','F','G','A','G','A','B♭']
 const transpositions=[0,2,0,2,4,2,4,5]
 function keyRatio(beat){
- return 2**(transpositions[Math.max(0,Math.min(7,Math.floor(beat/32)))]/12)
+ return 2**(transpositions[Math.max(0,Math.min(7,Math.floor(beat/phraseBeats)))]/12)
 }
 const changes=[]
 song.forEach((n,i)=>{
  n.hz*=keyRatio(n.beat)
  const after=song[i+1]
- if(after&&Math.floor(after.beat/32)>Math.floor(n.beat/32)){
+ if(after&&Math.floor(after.beat/phraseBeats)>Math.floor(n.beat/phraseBeats)){
   n.changeAt=after.at
-  n.key=keyNames[Math.floor(after.beat/32)]
+  n.key=keyNames[Math.floor(after.beat/phraseBeats)]
   changes.push(n)
  }
 })

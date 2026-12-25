@@ -124,7 +124,13 @@ function showPower(){
  slidePower.hidden=!freeGlide()||state!=='run'
 }
 const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
-try{bestValue=+localStorage.jingleBest||0}catch{}
+const bestKey=wish?'wishBest':'jingleBest'
+track.textContent='♫　'+songTitle
+const picker=document.querySelectorAll('#songs a')
+switchSong.href=picker[Number(!wish)].href
+switchSong.textContent='换曲　'+picker[Number(!wish)].textContent
+picker[Number(wish)].setAttribute('aria-current','true')
+try{bestValue=+localStorage[bestKey]||0}catch{}
 const playTime=()=>songClock()-anchor
 const audioTime=target=>Math.max(songClock(),anchor+target)
 function resize(){
@@ -183,13 +189,13 @@ function hud(){
 function caption(){
  world=route[passage].part;backdrop(world);captionAt=time
  cin.hidden=false
- const replay=time>=encoreAt,launch=route[passage].beat===128
+ const replay=time>=encoreAt,launch=route[passage].beat===roundBeats
  if(launch||passage===0){
   if(ctx)echo.delayTime.setValueAtTime((replay?fastBeat:beatLength)/2,ctx.currentTime)
  }
- const label=launch?'ENCORE　·　192 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
+ const label=launch?'ENCORE　·　'+encoreBpm+' BPM':replay?'加速重奏':passage>=4?'尾声':wish?'WALTZ　·　3/4':'ORBIT　0'+(world+1)
  cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'听旋律 · 滑向音高':planet.textContent+' · '+instrument.textContent)
- track.textContent=replay?'♫　高潮　192 BPM':'♫　首遍　138 BPM'
+ track.textContent=replay?'♫　高潮　'+encoreBpm+' BPM':'♫　首遍　'+bpm+' BPM'
 
 }
 function begin(){
@@ -266,10 +272,10 @@ function outOfFrame(){
 }
 function finish(clear){
  state='ended';controls.hidden=hint.hidden=slidePower.hidden=true
- bestValue=Math.max(bestValue,points);try{localStorage.jingleBest=bestValue}catch{}
+ bestValue=Math.max(bestValue,points);try{localStorage[bestKey]=bestValue}catch{}
  hud();cue.hidden=cin.hidden=true
  let title=clear?(points===song.length?'完美演奏！':'曲终 · 圣诞快乐'):(y>0?'飞出了画面上沿':'掉出了画面下沿')
- show(title,'《铃儿响叮当》<br>命中 '+points+' / '+song.length+'　·　跑调 '+(next-points)+' 次<br>双星 '+twins+'　·　最长连击 '+longest+'　·　最佳 '+bestValue,'再奏一次',begin)
+ show(title,'《'+songTitle+'》<br>命中 '+points+' / '+song.length+'　·　跑调 '+(next-points)+' 次<br>双星 '+twins+'　·　最长连击 '+longest+'　·　最佳 '+bestValue,'再奏一次',begin)
 }
 function judge(){
  // Remember contact near the leading edge. Play at the scheduled beat,
@@ -278,7 +284,7 @@ function judge(){
   const n=song[next],delta=n.at-time
   if(delta>(n.turnDir?.18:.11))break
   const twin=!!n.turnDir
-  const tolerance=n.beat>=128?.84:(twin?1.42:1.04)
+  const tolerance=n.beat>=roundBeats?.84:(twin?1.42:1.04)
   if(Math.abs(n.y-y)<tolerance&&(!twin||holding||sliding))contact=next
   if(delta>.035)break
   const hit=contact===next
@@ -314,7 +320,7 @@ function flight(){
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
  const age=time-captionAt
- cin.style.opacity=Math.min(1,Math.max(0,((route[passage].beat===128?2.55:passage>=4?1.23:2.15)-age)*3))
+ cin.style.opacity=Math.min(1,Math.max(0,((route[passage].beat===roundBeats?2.55:passage>=4?1.23:2.15)-age)*3))
  cin.hidden=+cin.style.opacity===0
  fill.style.transform='scaleX('+Math.max(0,Math.min(1,time/duration))+')'
  while(tick<totalBeats&&beatTime(tick)<time+.09){
@@ -340,7 +346,7 @@ function flight(){
  judge()
  const shift=transitionAt(time)
  const upcoming=song[next]
- const turnSoon=upcoming?.turnDir&&upcoming.beat<128&&upcoming.at-time<.8
+ const turnSoon=upcoming?.turnDir&&upcoming.beat<roundBeats&&upcoming.at-time<.8
  let label=''
  if(freeGlide()){
   if(time<encoreAt)label='单指滑动 · 高音上，低音下'
@@ -354,7 +360,7 @@ function flight(){
   const up=turnHint.dir>0
   label=(holding?'松开 · ':'')+(up?'点左侧 ↑':'点右侧 ↓')+(rebound?' ×2':'')
  }
- if(!label&&shift)label='转调  ·  '+keyNames[Math.floor(shift.beat/32)]+' → '+shift.key
+ if(!label&&shift)label='转调  ·  '+keyNames[Math.floor(shift.beat/phraseBeats)]+' → '+shift.key
  hint.hidden=!label
  if(hint.textContent!==label)hint.textContent=label
  const speed=span*(mobile?.44:.32)
@@ -368,7 +374,7 @@ function flight(){
  items.forEach((o,i)=>{
   const n=song[next+i]
   if(!n||(n.beat*beatLength-travel(time))*speed>span*.715+.55){o.visible=false;return}
-  const twin=!!n.turnDir&&(n.beat<128||n.at-time<=revealLead(n))
+  const twin=!!n.turnDir&&(n.beat<roundBeats||n.at-time<=revealLead(n))
   o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,visibleHeight(n,time),.85)
   o.rotation.z=Math.sin(elapsed*3+n.beat)*.13
   o.scale.setScalar(Math.min(1,span*.105))

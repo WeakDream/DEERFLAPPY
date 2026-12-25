@@ -40,7 +40,7 @@ function pluck(at,hz,end,vol,len,type='sine'){
 let lastHit=-Infinity,holdGain,holdVoices
 function rootAtPlayhead(){
  const beat=Math.max(0,beatAt(playTime()))
- return bass[Math.floor(beat/4)%32]*keyRatio(beat)
+ return (wish?wishChord(beat)[0]:bass[Math.floor(beat/4)%32])*keyRatio(beat)
 }
 function strike(dir){
  if(!ctx||muted)return
@@ -148,7 +148,40 @@ function twinSound(n,hit,t,offset){
   }
  }
 }
+// Waltz voicings in F. The pickup belongs to the incoming key.
+const waltzChords={
+ F:[87.31,174.61,220,261.63],Bb:[116.54,174.61,233.08,293.66],
+ C:[130.81,164.81,196,261.63],G7:[98,174.61,246.94,293.66],
+ A7:[110,196,220,277.18],Dm:[73.42,174.61,220,293.66]
+}
+const waltzBars=[['F','Bb','G7','C','A7','Dm','Bb','F'],['F','C','Dm','C','F','C','Bb','F']]
+function wishChord(i){
+ const pos=Math.max(0,i)%24
+ if(pos<1||pos>=20&&pos<22)return waltzChords.C
+ return waltzChords[waltzBars[Math.floor(i/24)%2][Math.floor((pos-1)/3)]]
+}
+function waltz(i,t){
+ if(!ctx||muted)return
+ if(i<0){tapSound(t,i===-3?.15:.07);return}
+ const [low,a,b,c]=wishChord(i).map(f=>f*keyRatio(i))
+ const beat=(i+2)%3,fast=i>=roundBeats
+ const len=fast?fastBeat:beatLength
+ if(holding&&holdVoices)tuneHold(low,t)
+ tapSound(t,beat===0?.104:.061)
+ if(beat===0){
+  pluck(t,low,low,.15,1.56*len,'triangle')
+  pluck(t,a,a,.05,2*len)
+  if(fast)for(const f of [a,b,c])pluck(t,f,f,.034,3*len)
+ }else{
+  for(const f of beat===1?[a,b,c]:[b,c])pluck(t,f,f,fast?.05:.04,.84*len,'triangle')
+  if(fast){
+   const chime=beat===1?c*2:b*2
+   pluck(t+len/2,chime,chime,.032,.48*len)
+  }
+ }
+}
 function pulse(i,t){
+ if(wish)return waltz(i,t)
  if(i>=128&&ctx&&!muted)harmony(i,t)
  const ratio=keyRatio(i)
  // Anticipate the next key with its dominant on the last beat of the phrase.
@@ -181,7 +214,7 @@ function bendMiss(param,hz,offset,t,dur){
 function note(n,hit,t,offset){
  if(!ctx||muted)return
  const {hz,part}=n
- const accent=hit&&n.beat%4===0,sustain=Math.max(.64,Math.min(2.45,n.length/.52))
+ const accent=hit&&(wish?n.beat%3===1:n.beat%4===0),sustain=Math.max(.64,Math.min(2.45,n.length/.52))
  const bus=ctx.createGain(),wet=ctx.createGain()
  bus.gain.value=[.85,.66,.74,.92][part]*(hit?1:.82)
  bus.connect(master);bus.connect(wet)

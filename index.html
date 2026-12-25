@@ -51,12 +51,19 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 #slidePower.ready{background:#89fbf0;color:#153353;box-shadow:0 0 12px #8ef6ff77}
 @media(max-width:640px){#slidePower{right:2%}}
 @media(max-width:360px){#slidePower{font-size:10px;padding:4px}#score{font-size:14px;padding:4px 8px}#score span{margin-left:4px}}
+#songs{display:inline-flex;gap:3px;border:1px solid #ffffff52;padding:4px;border-radius:30px;background:#0a163ed9;margin-top:1.2em}
+#songs a,#switchSong{color:#fff6d9;text-decoration:none;padding:10px 14px;font-size:clamp(12px,1.2vw,17px);border-radius:24px}
+#songs a[aria-current]{background:#ffdd84;color:#522238;box-shadow:inset 0 -3px #ebaa57}
+#songs a:hover{color:#74e3ff}#songs a[aria-current]:hover{color:#522238}
+#home p{margin:1.05em 0 1.4em}
+#switchSong{display:block;margin-top:12px;color:#ffe18c}
+@media(max-height:520px){#home p{margin:.6em 0}#songs{margin-top:.6em}#songs a{padding:8px}#home .play{height:2.45em}}
 </style>
 <div id="sky"></div><canvas id="view"></canvas>
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
-<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按急停</p><button class="play" id="start">▶　开始飞行</button></main>
+<main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><div id="songs" aria-label="选曲"><a href="?song=jingle">01　铃儿响叮当</a><a href="?song=wish">02　祝你圣诞快乐</a></div><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按急停</p><button class="play" id="start">▶　开始飞行</button></main>
 <div id="slidePower" class="ready" hidden>↕ 单指滑动</div><div id="hint" hidden></div>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
@@ -64,5 +71,5 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 <div id="meter" hidden><div id="fill"></div></div>
 <div id="controls" hidden><div id="upPad">↑</div><span id="lockLabel" hidden>❄ 悬停</span><div id="downPad">↓</div></div>
 <div id="cue" hidden></div>
-<dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
+<dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button><a id="switchSong"></a></dialog>
 <script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="controls.js"></script><script src="game.js"></script></html>
