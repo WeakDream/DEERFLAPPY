@@ -119,11 +119,13 @@ let snow=new T.BufferGeometry();snow.setAttribute('position',new T.BufferAttribu
 let world=0,passage=0,span,state='home',time=-lead,elapsed=0,muted=false,bestValue=0
 let points=0,combo=0,longest=0,next=0,tick=-4,idx=0,anchor=0,captionAt=0
 let y=0,motion=null,contact=-1
-let twins=0,turnHint=null
+let twins=0,turnHint=null,rebound=0
 const slideMax=10
 let slideCharge=0
 function showPower(){
- slidePower.textContent=sliding?'↕ 滑动中':slideCharge===slideMax?'↕ 滑动就绪':'↕ '+slideCharge+' / '+slideMax
+ if(sliding){slidePower.classList.add('ready');return}
+ slidePower.classList.remove('ending')
+ slidePower.textContent=slideCharge===slideMax?'↕ 滑动就绪':'↕ '+slideCharge+' / '+slideMax
  slidePower.classList.toggle('ready',sliding||slideCharge===slideMax)
 }
 const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
@@ -157,7 +159,7 @@ function slideTransition(on){
  slowStart=now
  slowCue.classList.toggle('leaving',!on)
  slowTitle.textContent=on?'滑动开启':'滑动结束'
- slowDetail.textContent=on?'双指上下滑动':'轻点恢复飞行'
+ slowDetail.textContent=on?'6 秒 · 双指上下滑动':holding?'松开后轻点起飞':'轻点恢复飞行'
  slowCue.hidden=false
  slowCue.style.opacity=0
 }
@@ -193,7 +195,7 @@ function caption(){
 function begin(){
  initAudio();clearControls();slowStart=null;slowCue.hidden=true;controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
- slideCharge=twins=0;turnHint=null;hint.hidden=true;slidePower.hidden=false
+ slideCharge=twins=rebound=0;turnHint=null;hint.hidden=true;slidePower.hidden=false
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
  for(const o of [...pool,...items,...sparks,demo])o.visible=false
  home.hidden=true;meter.hidden=pause.hidden=score.hidden=false
@@ -222,13 +224,19 @@ function push(dir,at=playTime()){
  if(state!=='run'||holding)return
  y=heightAt(at)
  const prev=motion?.steps??0
- const steps=T.MathUtils.clamp(prev+dir,-maxSteps,maxSteps)
+ const spring=rebound===dir&&prev===0
+ rebound=0
+ const steps=T.MathUtils.clamp(prev+dir*(spring?2:1),-maxSteps,maxSteps)
  const initial=velocityAt(at)
- const ramp=dir*prev<0?0:prev===0?.09:.04
+ const ramp=dir*prev<0?0:spring?.055:prev===0?.09:.04
  motion={from:y,at,steps,dir,initial,ramp}
  const t=pool[idx++%pool.length]
  placeTree(t,dir,at)
- burst(t.position.x,t.position.y,14);strike(dir)
+ burst(t.position.x,t.position.y,spring?32:14);strike(dir)
+ if(spring&&ctx&&!muted){
+  const hz=rootAtPlayhead()*4
+  pluck(ctx.currentTime,hz,hz*1.5,.042,.15)
+ }
 }
 sound.onclick=()=>{
  muted=!muted
@@ -248,7 +256,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头提示反向起飞。<br>10 连击攒一次滑动，高潮双按时激活。<br>键盘可用 ← → 或 A D。','知道了')
+help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>10 连击攒一次滑动，高潮双按时激活 6 秒。<br>键盘可用 ← → 或 A D。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -280,12 +288,13 @@ function judge(){
   note(n,hit,when,offset)
   if(twin){
    twinSound(n,hit,when,offset)
+   rebound=hit&&!sliding&&velocityAt()===0?n.turnDir:0
    turnHint={dir:n.turnDir,until:n.at+Math.min(.78,n.length+.18)}
   }
   if(hit){
    if(twin)twins++
    const wasReady=slideCharge===slideMax
-   slideCharge=Math.min(slideMax,slideCharge+1)
+   if(!sliding)slideCharge=Math.min(slideMax,slideCharge+1)
    if(!wasReady&&slideCharge===slideMax)slidePower.animate([{transform:"scale(1.18)"},{transform:"scale(1)"}],350)
    points++;combo++;longest=Math.max(longest,combo)
    burst(hero.position.x,n.y,twin?32:22)
@@ -294,6 +303,7 @@ function judge(){
    if(slideCharge<slideMax)slideCharge=0
    burst(hero.position.x,n.y,9,true)
   }
+  if(!twin)rebound=0
   next++;hud()
   if(!hit||twin||combo%10===0){
    cue.textContent=twin?(hit?'双星命中！':'双星漏接'):hit?combo+' 连击！':(offset>0?'唱高啦 ↗':'唱低啦 ↘')
@@ -303,6 +313,7 @@ function judge(){
 }
 function flight(){
  time=playTime()
+ updateSlide()
  flushPending(time)
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
@@ -348,7 +359,7 @@ function flight(){
  }
  else if(turnHint&&time<turnHint.until){
   const up=turnHint.dir>0
-  label=sliding?(up?'向上滑 ↑':'向下滑 ↓'):(holding?'松开 · ':'')+(up?'点左侧 ↑':'点右侧 ↓')
+  label=sliding?(up?'向上滑 ↑':'向下滑 ↓'):(holding?'松开 · ':'')+(up?'点左侧 ↑':'点右侧 ↓')+(rebound?' ×2':'')
  }else if(shift)label='转调  ·  '+keyNames[Math.floor(shift.beat/32)]+' → '+shift.key
  hint.hidden=!label
  if(hint.textContent!==label)hint.textContent=label

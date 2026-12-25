@@ -30,11 +30,12 @@ const duration=beatTime(totalBeats)
 // A single speed step travels one chart unit per beat. Each straight
 // run asks for 0–3 steps; leave one more in reserve for corrections.
 const speedStep=1
+// Straight runs let a two-step launch carry most of a phrase. No hidden
+// plateau before a reversal: each apex now coincides with a playable note.
 const turns=[
- [-4,0],[3,7],[10,-7],[17,7],[24,-7],[30,5],[32,5],
- [38,-7],[43,3],[47,7],[54,-7],[61,7],[64,1],
- [68,-7],[73,8],[78,-7],[80,-7],[87,7],[92,-8],[96,0],
- [100,8],[105,-7],[110,8],[112,8],[117,-7],[122,8],[126,0],[128,0]
+ [-4,0],[3,7],[10,-7],[17,7],[24,-7],[32,8],[39,-6],[47,8],
+ [54,-6],[62,8],[68,-5],[73,8],[80,-6],[87,7],[92,-6],[100,8],
+ [105,-5],[112,8],[117,-5],[122,8],[124,4],[128,0]
 ]
 function starHeight(beat){
  const i=turns.findIndex(([b])=>b>=beat)
@@ -55,7 +56,7 @@ sections.forEach((rows,part)=>rows.forEach((pattern,row)=>{
  if(beats.length!==8)throw Error('Check phrase '+part+' / '+row)
 }))
 const firstCount=song.length
-song.push(...song.map(n=>({...n,beat:n.beat+128,at:beatTime(n.beat+128)})))
+song.push(...song.map(n=>({...n,y:n.y*.84,beat:n.beat+128,at:beatTime(n.beat+128)})))
 song.forEach((n,i)=>n.length=(song[i+1]?.at??duration)-n.at)
 // Solos, first coda, then a faster full reprise with two-bar and one-bar cuts.
 const cuts=[0,32,64,96,112,116,120,124]
