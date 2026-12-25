@@ -20,7 +20,10 @@ function backdrop(n){
 function panels(){
  const homeMode=state==='home',slant=mobile?.043:.064
  // A short wipe between solos, then long, parallel bands for the coda.
- const lines=route.slice(1).map((r,i)=>.285+(r.at-time)*(i<3?1.6:.43/(4*beatLength)))
+ // Measure each band in bars so the transition stays centered on its downbeat.
+ const progress=b=>b<128?(b-112)/4:b<224?4+(b-128)/8:16+(b-224)/4
+ const current=progress(beatAt(time))
+ const lines=route.slice(1).map((r,i)=>.285+(i<3?(r.at-time)*1.6:.43*(progress(r.beat)-current)))
  const key=homeMode?'home':lines.map(x=>Math.min(1.1,Math.max(-.1,x)).toFixed(4)).join()
  if(lastLayout===key)return
  lastLayout=key

@@ -22,7 +22,11 @@ const sections=[
   'F F F F | F E E EE',
   'G G F D | C - - -'
  ]]
-const beatLength=60/138, lead=4*beatLength, phrase=32*beatLength, duration=4*phrase
+const beatLength=60/138, fastBeat=60/174, lead=4*beatLength
+const encoreAt=128*beatLength,totalBeats=256
+const beatTime=b=>b<128?b*beatLength:encoreAt+(b-128)*fastBeat
+const beatAt=t=>t<encoreAt?t/beatLength:128+(t-encoreAt)/fastBeat
+const duration=beatTime(totalBeats)
 // A single speed step travels one chart unit per beat. Each straight
 // run asks for 0–3 steps; leave one more in reserve for corrections.
 const speedStep=1
@@ -50,9 +54,13 @@ sections.forEach((rows,part)=>rows.forEach((pattern,row)=>{
  })
  if(beats.length!==8)throw Error('Check phrase '+part+' / '+row)
 }))
+const firstCount=song.length
+song.push(...song.map(n=>({...n,beat:n.beat+128,at:beatTime(n.beat+128)})))
 song.forEach((n,i)=>n.length=(song[i+1]?.at??duration)-n.at)
-// The last four bars bring back all four colors. Changes happen on downbeats.
-const route=[0,32,64,96,112,116,120,124].map((beat,i)=>({at:beat*beatLength,part:i%4}))
+// Solos, first coda, then a faster full reprise with two-bar and one-bar cuts.
+const cuts=[0,32,64,96,112,116,120,124]
+for(let b=128;b<totalBeats;b+=b<224?8:4)cuts.push(b)
+const route=cuts.map((beat,i)=>({beat,at:beatTime(beat),part:i%4}))
 function passageAt(t){
  let i=0
  while(i+1<route.length&&t>=route[i+1].at)i++

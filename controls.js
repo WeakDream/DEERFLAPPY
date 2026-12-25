@@ -1,5 +1,26 @@
 // Keep each finger assigned to its starting half, even if it slips across center.
-const pressed=new Map()
+const pressed=new Map(),fingers=new Map()
+// Only finger displacement after the encore starts can move the clamped pair.
+let dragStart=null
+function midpoint(){
+ if(fingers.size!==2)return null
+ const [a,b]=fingers.values()
+ return (a+b)/2
+}
+function resetDrag(){
+ const center=midpoint()
+ dragStart=holding&&time>=encoreAt&&center!==null?{center,y}:null
+ lockLabel.textContent=dragStart?'↕ 双指滑动':'❄ 悬停'
+}
+function slideFinger(e){
+ if(!fingers.has(e.pointerId))return
+ fingers.set(e.pointerId,e.clientY)
+ if(!holding||time<encoreAt||!dragStart||state!=='run')return
+ const delta=dragStart.center-midpoint()
+ const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
+ motion.from=y=dest
+}
+window.addEventListener('pointermove',slideFinger)
 const keyDirs={ArrowLeft:1,KeyA:1,ArrowRight:-1,KeyD:-1}
 let pending=null,holding=false
 function renderControls(){
@@ -20,10 +41,10 @@ function setHold(active,at){
  }else{
   braces.forEach(t=>t.visible=false)
  }
- holdSound(active)
+ resetDrag();holdSound(active)
 }
 function clearControls(){
- pressed.clear();pending=null;setHold(false);renderControls()
+ fingers.clear();pressed.clear();pending=null;setHold(false);renderControls()
 }
 // A short chord window prevents the earlier finger from nudging the player.
 // Backdate a single impulse to the actual touch, including a quick tap.
@@ -47,6 +68,7 @@ function press(id,dir){
 }
 function release(id,cancelled=false){
  if(!pressed.delete(id))return
+ if(fingers.delete(id))resetDrag()
  if(pending?.id===id){
   if(cancelled)pending=null
   else flushPending(songClock()-anchor,true)
@@ -58,7 +80,9 @@ window.addEventListener('pointerdown',e=>{
  if(state!=='run'||e.button!==0||e.target.closest('button,dialog'))return
  e.preventDefault()
  document.body.setPointerCapture(e.pointerId)
+ if(e.pointerType==='touch')fingers.set(e.pointerId,e.clientY)
  press(e.pointerId,e.clientX<innerWidth/2?1:-1)
+ resetDrag()
 })
 window.addEventListener('pointerup',e=>release(e.pointerId))
 for(const name of ['pointercancel','lostpointercapture']){

@@ -39,7 +39,7 @@ function pluck(at,hz,end,vol,len,type='sine'){
 // Use the accompaniment's root and fifth, never the lead melody cursor.
 let lastHit=-Infinity,holdGain,holdVoices
 function rootAtPlayhead(){
- return bass[Math.max(0,Math.min(31,Math.floor((songClock()-anchor)/(4*beatLength))))]
+ return bass[Math.max(0,Math.floor(beatAt(songClock()-anchor)/4))%32]
 }
 function strike(dir){
  if(!ctx||muted)return
@@ -85,6 +85,7 @@ const bass=[87.31,87.31,87.31,116.54,116.54,130.81,130.81,87.31,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,130.81,
  87.31,87.31,87.31,87.31,116.54,87.31,130.81,87.31]
 function pulse(i,t){
+ i%=128
  if(holding&&holdVoices&&i>=0&&i%4===0)tuneHold(bass[i/4],t)
  if(!ctx||muted)return
  tapSound(t,i%2?.13:.06)
@@ -93,56 +94,41 @@ function pulse(i,t){
   pluck(t,hz,hz,.118,.55,'triangle')
  }
 }
-// Stay on the missed side of the written pitch. A brief gain dip and
-// register jump mimic a voice crack without clipping the audio output.
-function missSound(n,offset,t){
- const high=offset>0
+// Bend the planet's own partials together, retaining its filter, room and delay.
+function bendMiss(param,hz,offset,t,dur){
  const amount=Math.min(1,Math.abs(offset)/6)
- const len=Math.min(high?.28:.31,n.length-.105)
- const pitch=semi=>n.hz*2**(semi/12)
- const peak=high?8+7*amount:-7-8*amount
- const contour=high?[2,5,peak,peak-4,peak-1]:[-2,-4,peak,peak+3,peak]
- const osc=ctx.createOscillator(),gain=ctx.createGain()
- osc.type=high?'triangle':'sawtooth'
- const filter=ctx.createBiquadFilter()
- filter.type='lowpass';filter.frequency.value=high?2800:750
- filter.Q.value=high?.6:1.4
- const wobble=ctx.createOscillator(),depth=ctx.createGain()
- wobble.frequency.value=high?18:11
- depth.gain.value=high?42:73
- wobble.connect(depth).connect(osc.detune)
- const [start,bend,crack,rebound,end]=contour.map(pitch)
- osc.frequency.setValueAtTime(start,t)
- osc.frequency.exponentialRampToValueAtTime(bend,t+len*.26)
- osc.frequency.exponentialRampToValueAtTime(crack,t+len*.31)
- osc.frequency.exponentialRampToValueAtTime(rebound,t+len*.60)
- osc.frequency.exponentialRampToValueAtTime(end,t+len)
- const level=high?.127:.18
- gain.gain.setValueAtTime(0,t)
- gain.gain.linearRampToValueAtTime(level,t+.008)
- gain.gain.linearRampToValueAtTime(level*.15,t+len*.27)
- gain.gain.linearRampToValueAtTime(level,t+len*.35)
- gain.gain.exponentialRampToValueAtTime(.0001,t+len)
- osc.connect(filter).connect(gain).connect(master)
- for(const source of [osc,wobble]){source.start(t);source.stop(t+len)}
+ const peak=offset>0?8+7*amount:-7-8*amount
+ const semis=offset>0?[2,5,peak,peak-4,peak-1]:[-2,-4,peak,peak+3,peak]
+ const times=[0,.26,.31,.6,1]
+ semis.forEach((semi,i)=>{
+  const f=hz*2**(semi/12)
+  if(i===0)param.setValueAtTime(f,t)
+  else param.exponentialRampToValueAtTime(f,t+times[i]*dur)
+ })
 }
 function note(n,hit,t,offset){
  if(!ctx||muted)return
- if(!hit)return missSound(n,offset,t)
  const {hz,part}=n
- const accent=n.beat%4===0,sustain=Math.max(.64,Math.min(2.45,n.length/.52))
+ const accent=hit&&n.beat%4===0,sustain=Math.max(.64,Math.min(2.45,n.length/.52))
  const bus=ctx.createGain(),wet=ctx.createGain()
- bus.gain.value=[.85,.66,.74,.92][part]
+ bus.gain.value=[.85,.66,.74,.92][part]*(hit?1:.82)
  bus.connect(master);bus.connect(wet)
  wet.gain.value=[.29,.19,.18,.15][part];wet.connect(part===1?echo:room)
  function tone(ratio,amp,dur,type='sine',slide=1,vibrato=false){
  dur*=sustain
  let osc=ctx.createOscillator(),gain=ctx.createGain()
- osc.type=type;osc.frequency.setValueAtTime(hz*ratio*slide,t)
- osc.frequency.exponentialRampToValueAtTime(hz*ratio,t+Math.min(.066,dur*.55))
+ osc.type=type
+ if(hit){
+  osc.frequency.setValueAtTime(hz*ratio*slide,t)
+  osc.frequency.exponentialRampToValueAtTime(hz*ratio,t+Math.min(.066,dur*.55))
+ }else{
+  const crack=Math.min(n.length-.10,[.28,.23,.31,.19][part])
+  dur=Math.min(dur,crack)
+  bendMiss(osc.frequency,hz*ratio,offset,t,crack)
+ }
  if(vibrato){
  let lfo=ctx.createOscillator(),depth=ctx.createGain()
- lfo.frequency.value=6.8;depth.gain.setValueAtTime(0,t);depth.gain.linearRampToValueAtTime(27,t+.16)
+ lfo.frequency.value=hit?6.8:12;depth.gain.setValueAtTime(0,t);depth.gain.linearRampToValueAtTime(hit?27:72,t+(hit?.16:.07))
  lfo.connect(depth).connect(osc.detune);lfo.start(t);lfo.stop(t+dur)}
  let node=osc
  if(type==='sawtooth'||type==='square'){
@@ -151,7 +137,11 @@ function note(n,hit,t,offset){
  osc.connect(filter);node=filter}
  node.connect(gain).connect(bus)
  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp,t+.009)
- gain.gain.exponentialRampToValueAtTime(amp*.52,t+dur*.34)
+ if(hit)gain.gain.exponentialRampToValueAtTime(amp*.52,t+dur*.34)
+ else{
+  gain.gain.linearRampToValueAtTime(amp*.15,t+dur*.27)
+  gain.gain.linearRampToValueAtTime(amp*.86,t+dur*.36)
+ }
  gain.gain.exponentialRampToValueAtTime(.0001,t+dur);osc.start(t);osc.stop(t+dur)
  }
  function drum(freq){

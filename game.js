@@ -132,8 +132,15 @@ function hud(){
 function caption(){
  world=route[passage].part;backdrop(world);captionAt=time
  cin.hidden=false
- cin.innerHTML='<small>—　'+(passage>=4?'FINALE':'ORBIT　0'+(world+1))+'　—</small>'+planet.textContent+' · '+instrument.textContent
- track.textContent='♫　'+(passage>=4?'尾声':passage>=2?'副歌':'主歌')+'　'+(passage%4+1)+' / 4'
+ const replay=time>=encoreAt,launch=route[passage].beat===128
+ if(launch||passage===0){
+  resetDrag()
+  if(ctx)echo.delayTime.setValueAtTime((replay?fastBeat:beatLength)/2,ctx.currentTime)
+ }
+ const label=launch?'ENCORE　·　174 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
+ cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'高潮 · 双指滑动已解锁':planet.textContent+' · '+instrument.textContent)
+ track.textContent=replay?'♫　高潮　174 BPM':'♫　首遍　138 BPM'
+
 }
 function begin(){
  initAudio();clearControls();controls.hidden=false
@@ -179,7 +186,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速，最多 4 档，反向逐档刹车。<br>两侧一起按住可悬停，松开后再点起飞。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
+help.onclick=()=>show('星星就是音符','左半屏 ↑ 从下方顶起，右半屏 ↓ 从上方压下。<br>松手匀速，最多 4 档，反向逐档刹车。<br>双按悬停，首遍只能定高。<br>第二遍加速，双指一起上下滑可追星。<br>键盘可用 ← → 或 A D。<br>飞高唱尖，飞低唱沉。飞出画面才会失败。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -227,11 +234,11 @@ function flight(){
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
  const age=time-captionAt
- cin.style.opacity=Math.min(1,Math.max(0,((passage>=4?1.32:2.15)-age)*3))
+ cin.style.opacity=Math.min(1,Math.max(0,((route[passage].beat===128?2.55:passage>=4?1.23:2.15)-age)*3))
  cin.hidden=+cin.style.opacity===0
  fill.style.transform='scaleX('+Math.max(0,Math.min(1,time/duration))+')'
- while(tick<128&&tick*beatLength<time+.09){
-  pulse(tick,Math.max(songClock(),anchor+tick*beatLength));tick++
+ while(tick<totalBeats&&beatTime(tick)<time+.09){
+  pulse(tick,Math.max(songClock(),anchor+beatTime(tick)));tick++
  }
  y=heightAt(time);hero.position.y=y
  const kick=motion?Math.max(0,1-(time-motion.at)/.18)*motion.dir:0
@@ -257,6 +264,7 @@ function flight(){
  }else if(!cue.until||time>cue.until)cue.hidden=true
  judge()
  const speed=span*(mobile?.44:.32)
+ const travel=t=>beatAt(t)*beatLength
  for(let t of pool)if(t.visible){
   const u=t.userData,a=time-u.at
   t.position.x=hero.position.x-Math.max(0,a-.045)*speed*1.15
@@ -265,12 +273,12 @@ function flight(){
  }
  items.forEach((o,i)=>{
   const n=song[next+i]
-  if(!n||(n.at-time)*speed>span*.715+.55){o.visible=false;return}
-  o.visible=true;o.position.set(hero.position.x+(n.at-time)*speed,n.y,.85)
+  if(!n||(n.beat*beatLength-travel(time))*speed>span*.715+.55){o.visible=false;return}
+  o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,n.y,.85)
   o.rotation.z=Math.sin(elapsed*3+n.beat)*.13
   o.scale.setScalar(Math.min(1,span*.105))
   o.userData.ring.visible=i===0
-  if(!i)o.userData.ring.scale.setScalar(1.14+.13*Math.cos((n.at-time)*2*pi/beatLength))
+  if(!i)o.userData.ring.scale.setScalar(1.14+.13*Math.cos((n.beat-beatAt(time))*2*pi))
  })
 }
 const sparks=Array.from({length:88},(_,i)=>{

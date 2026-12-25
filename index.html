@@ -21,7 +21,7 @@ p{letter-spacing:.12em;font-size:clamp(13px,1.35vw,24px);margin:2em 0;color:#eff
 #cin{position:fixed;bottom:4%;left:50%;transform:translateX(-50%);width:100%;pointer-events:none;text-align:center;font-size:clamp(18px,3.4vh,34px);letter-spacing:.19em;text-shadow:0 2px 8px #0b123b}
 #cin small{font-size:11px;margin:6px 0;letter-spacing:.3em}
 #meter{height:5px;position:fixed;bottom:0;width:100%;background:#ffffff35}
-#meter:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(25% - 2px),#fff9 calc(25% - 2px) 25%)}
+#meter:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(50% - 2px),#fff9 calc(50% - 2px) 25%)}
 #fill{height:100%;background:#ffdb79;transform-origin:left;box-shadow:0 0 10px #ffbf40}
 #cue{position:fixed;top:39%;left:28.5%;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;color:#fff3bc;text-shadow:0 2px 6px #16123b;font-size:clamp(13px,2vw,21px)}
 #track{display:flex;align-items:center;gap:6px;background:#081733a1;padding:8px 12px;border-radius:30px;color:#ffde83;letter-spacing:.08em}
@@ -39,7 +39,7 @@ dialog{background:#142049f5;color:ivory;border:1px solid #91dcea66;text-align:ce
 #controls div{display:grid;place-items:center;border:1px solid #fff8;border-radius:50%;width:clamp(38px,6vw,60px);aspect-ratio:1;background:#1524486b;color:#fff9de;font:700 24px Arial;transition:background .08s,transform .08s}
 #controls .lit{background:#ffcc64e6;color:#292145;box-shadow:0 0 16px #ffdc8880;transform:scale(.92)}
 #lockLabel{border:1px solid #9cf4f999;background:#0c2446b8;border-radius:20px;padding:6px 14px;color:#b4fcff;letter-spacing:.15em;font-size:14px}
-body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
+html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
 @media(max-width:420px){main p{letter-spacing:0;font-size:12px}}
 </style>
 <div id="sky"></div><canvas id="view"></canvas>
@@ -55,3 +55,4 @@ body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:non
 <div id="cue" hidden></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
 <script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="controls.js"></script><script src="game.js"></script></html>
+
