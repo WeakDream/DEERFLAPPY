@@ -1,7 +1,15 @@
 // Keep each finger assigned to its starting half, even if it slips across center.
 const pressed=new Map(),fingers=new Map()
 // Only finger displacement after the encore starts can move the clamped pair.
-let dragStart=null
+let dragStart=null,sliding=false
+// Spend only at a new two-finger hold, or on the downbeat if that hold
+// bridges into the encore. Re-anchoring a pointer never spends a second charge.
+function activateSlide(){
+ if(!holding||sliding||fingers.size!==2||slideCharge<slideMax)return
+ slideCharge=0
+ sliding=true
+ showPower()
+}
 function midpoint(){
  if(fingers.size!==2)return null
  const [a,b]=fingers.values()
@@ -9,13 +17,13 @@ function midpoint(){
 }
 function resetDrag(){
  const center=midpoint()
- dragStart=holding&&time>=encoreAt&&center!==null?{center,y}:null
+ dragStart=holding&&sliding&&time>=encoreAt&&center!==null?{center,y}:null
  lockLabel.textContent=dragStart?'↕ 双指滑动':'❄ 悬停'
 }
 function slideFinger(e){
  if(!fingers.has(e.pointerId))return
  fingers.set(e.pointerId,e.clientY)
- if(!holding||time<encoreAt||!dragStart||state!=='run')return
+ if(!sliding||!holding||time<encoreAt||!dragStart||state!=='run')return
  const delta=dragStart.center-midpoint()
  const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
  motion.from=y=dest
@@ -39,11 +47,13 @@ function setHold(active,at){
  }
  holding=active
  if(active){
+  if(at>=encoreAt)activateSlide()
   y=heightAt(at)
   motion={from:y,at,steps:0,dir:0}
   pool.forEach(t=>t.visible=false)
   burst(hero.position.x,y,18)
  }else{
+  sliding=false;showPower()
   braces.forEach(t=>t.visible=false)
  }
  resetDrag();holdSound(active)
