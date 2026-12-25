@@ -50,13 +50,25 @@ sections.forEach((rows,part)=>rows.forEach((pattern,row)=>{
   if(token==='-')return
   Array.from(token).forEach((key,k)=>{
    const beat=part*32+row*8+i+k/token.length
-   song.push({at:beat*beatLength,beat,part,y:starHeight(beat),hz:349.22823*2**(pitches[key]/12)})
+   song.push({at:beat*beatLength,beat,part,keyNote:key,y:starHeight(beat),hz:349.22823*2**(pitches[key]/12)})
   })
  })
  if(beats.length!==8)throw Error('Check phrase '+part+' / '+row)
 }))
 const firstCount=song.length
-song.push(...song.map(n=>({...n,y:n.y*.84,beat:n.beat+128,at:beatTime(n.beat+128)})))
+// Keep the same scale degrees on the same lanes through key changes.
+const lanes='gabCDEFGA'
+const glideAt=encoreAt-.85
+song.push(...song.map(n=>({...n,y:(lanes.indexOf(n.keyNote)-4)*.88,beat:n.beat+128,at:beatTime(n.beat+128)})))
+function revealLead(n){
+ if(n.beat===128)return encoreAt-glideAt
+ return n.beat<160?.7:n.beat<192?.62:n.beat<224?.55:.5
+}
+function visibleHeight(n,now){
+ if(n.beat<128)return n.y
+ const u=Math.max(0,Math.min(1,(now-n.at+revealLead(n))/.18))
+ return n.y*u*u*(3-2*u)
+}
 song.forEach((n,i)=>n.length=(song[i+1]?.at??duration)-n.at)
 // Solos, first coda, then a faster full reprise with two-bar and one-bar cuts.
 const cuts=[0,32,64,96,112,116,120,124]

@@ -1,37 +1,13 @@
 // Keep each finger assigned to its starting half, even if it slips across center.
 const pressed=new Map(),fingers=new Map()
-// The encore lets one finger start a glide without spending a reward.
-const freeGlide=()=>time>=encoreAt
-let dragStart=null,sliding=false,slideEnd=0
-const slideSeconds=6
-function endSlide(){
- if(!sliding)return
- sliding=false
- resetDrag();showPower()
- if(!freeGlide())slideTransition(false)
- if(holding&&new Set(pressed.values()).size<2)setHold(false)
-}
-function updateSlide(){
- if(freeGlide())return
- if(!sliding)return
- const left=slideEnd-songClock()
- if(left<=0){endSlide();return}
- const label='↕ 滑动 '+left.toFixed(1)+' s'
- if(slidePower.textContent!==label)slidePower.textContent=label
- slidePower.classList.toggle('ending',left<1.5)
-}
-// Check both when a hold starts and when its hit fills the meter.
+// The pickup to the reprise opens after the last first-pass note.
+const freeGlide=()=>time>=glideAt
+let dragStart=null,sliding=false
 function activateSlide(){
- if(!holding||sliding||!fingers.size)return
- if(!freeGlide()&&(fingers.size!==2||slideCharge<slideMax))return
- slideCharge=0
+ if(!freeGlide()||!holding||sliding||!fingers.size)return
  rebound=0
- slideEnd=freeGlide()?Infinity:songClock()+slideSeconds
  sliding=true
  resetDrag()
- updateSlide()
- if(!freeGlide())slideTransition(true)
- showPower()
 }
 function midpoint(){
  if(!fingers.size)return null
@@ -52,7 +28,6 @@ function slideFinger(e){
   else setHold(true,playTime(),true)
  }
  fingers.set(e.pointerId,e.clientY)
- if(sliding&&!freeGlide()&&songClock()>=slideEnd)endSlide()
  if(!sliding||!holding||!dragStart||state!=='run')return
  const delta=dragStart.center-midpoint()
  const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
@@ -79,7 +54,7 @@ function setHold(active,at,soft=false){
   pool.forEach(t=>t.visible=false)
   if(!soft)brakeImpact(speed)
  }else{
-  endSlide()
+  sliding=false
   holdSound(false)
  }
  resetDrag();renderControls()
@@ -122,7 +97,7 @@ function release(id,cancelled=false){
  }
  if(sliding){
   if(fingers.size){renderControls();return}
-  endSlide()
+  sliding=false
  }
  if(new Set(pressed.values()).size<2)setHold(false)
  renderControls()
@@ -131,7 +106,7 @@ window.addEventListener('pointerdown',e=>{
  if(state!=='run'||e.button!==0||e.target.closest('button,dialog'))return
  e.preventDefault()
  document.body.setPointerCapture(e.pointerId)
- if(e.pointerType==='touch')fingers.set(e.pointerId,e.clientY)
+ if(e.pointerType==='touch'||freeGlide())fingers.set(e.pointerId,e.clientY)
  press(e.pointerId,e.clientX<innerWidth/2?1:-1)
  resetDrag()
 })

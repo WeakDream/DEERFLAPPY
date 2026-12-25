@@ -51,26 +51,18 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 #slidePower.ready{background:#89fbf0;color:#153353;box-shadow:0 0 12px #8ef6ff77}
 @media(max-width:640px){#slidePower{right:2%}}
 @media(max-width:360px){#slidePower{font-size:10px;padding:4px}#score{font-size:14px;padding:4px 8px}#score span{margin-left:4px}}
-#slowCue{--tint:124,255,247;position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 35% 50%,transparent 40%,rgba(var(--tint),.22));color:rgb(var(--tint))}
-#slowCue.leaving{--tint:255,224,142}
-#slowCue section{position:absolute;left:54%;top:43%;transform:translateY(-50%);text-align:center;background:#081731db;border-block:1px solid currentColor;padding:12px 18px;border-radius:6px;white-space:nowrap}
-#slowTitle{font-size:clamp(18px,2.4vw,36px);letter-spacing:.12em}
-#slowDetail{display:block;margin-top:6px;color:white;font-size:clamp(12px,1.1vw,16px)}
-@media(max-width:420px){#slowCue section{padding:10px;left:51%}}
-#slidePower.ending{background:#ffce74;color:#51252b;box-shadow:0 0 14px #ffe18c}
 </style>
 <div id="sky"></div><canvas id="view"></canvas>
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
 <main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按急停</p><button class="play" id="start">▶　开始飞行</button></main>
-<div id="slidePower" hidden></div><div id="hint" hidden></div>
+<div id="slidePower" class="ready" hidden>↕ 自由滑动</div><div id="hint" hidden></div>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
 <div id="meter" hidden><div id="fill"></div></div>
 <div id="controls" hidden><div id="upPad">↑</div><span id="lockLabel" hidden>❄ 悬停</span><div id="downPad">↓</div></div>
 <div id="cue" hidden></div>
-<div id="slowCue" hidden><section><div id="slowTitle"></div><span id="slowDetail"></span></section></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
 <script src="three.min.js"></script><script src="sky.js"></script><script src="panels.js"></script><script src="music.js"></script><script src="song.js"></script><script src="controls.js"></script><script src="game.js"></script></html>

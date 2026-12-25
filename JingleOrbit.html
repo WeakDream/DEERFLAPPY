@@ -51,27 +51,19 @@ html,body{height:100%;touch-action:none;overscroll-behavior:none;-webkit-touch-c
 #slidePower.ready{background:#89fbf0;color:#153353;box-shadow:0 0 12px #8ef6ff77}
 @media(max-width:640px){#slidePower{right:2%}}
 @media(max-width:360px){#slidePower{font-size:10px;padding:4px}#score{font-size:14px;padding:4px 8px}#score span{margin-left:4px}}
-#slowCue{--tint:124,255,247;position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 35% 50%,transparent 40%,rgba(var(--tint),.22));color:rgb(var(--tint))}
-#slowCue.leaving{--tint:255,224,142}
-#slowCue section{position:absolute;left:54%;top:43%;transform:translateY(-50%);text-align:center;background:#081731db;border-block:1px solid currentColor;padding:12px 18px;border-radius:6px;white-space:nowrap}
-#slowTitle{font-size:clamp(18px,2.4vw,36px);letter-spacing:.12em}
-#slowDetail{display:block;margin-top:6px;color:white;font-size:clamp(12px,1.1vw,16px)}
-@media(max-width:420px){#slowCue section{padding:10px;left:51%}}
-#slidePower.ending{background:#ffce74;color:#51252b;box-shadow:0 0 14px #ffe18c}
 </style>
 <div id="sky"></div><canvas id="view"></canvas>
 <header><div id="place"><i></i><span id="planet"></span><span id="instrument"></span></div><nav>
 <button id="sound" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="help" aria-label="玩法">？</button><button id="pause" aria-label="暂停" hidden>Ⅱ</button></nav></header>
 <main id="home"><small>✦　JINGLE ORBIT　✦</small><h1>圣诞<b>星跃</b></h1><p>左侧 ↑ 上托　·　右侧 ↓ 下压　·　双按急停</p><button class="play" id="start">▶　开始飞行</button></main>
-<div id="slidePower" hidden></div><div id="hint" hidden></div>
+<div id="slidePower" class="ready" hidden>↕ 自由滑动</div><div id="hint" hidden></div>
 <div id="score" hidden></div>
 <footer><div id="best"></div><div id="track">♫　Jingle Bells</div></footer>
 <div id="cin" hidden></div>
 <div id="meter" hidden><div id="fill"></div></div>
 <div id="controls" hidden><div id="upPad">↑</div><span id="lockLabel" hidden>❄ 悬停</span><div id="downPad">↓</div></div>
 <div id="cue" hidden></div>
-<div id="slowCue" hidden><section><div id="slowTitle"></div><span id="slowDetail"></span></section></div>
 <dialog id="modal"><small>JINGLE ORBIT</small><h2 id="heading"></h2><p id="info"></p><button class="play" id="ok"></button></dialog>
 <script>
 console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
@@ -486,13 +478,25 @@ sections.forEach((rows,part)=>rows.forEach((pattern,row)=>{
   if(token==='-')return
   Array.from(token).forEach((key,k)=>{
    const beat=part*32+row*8+i+k/token.length
-   song.push({at:beat*beatLength,beat,part,y:starHeight(beat),hz:349.22823*2**(pitches[key]/12)})
+   song.push({at:beat*beatLength,beat,part,keyNote:key,y:starHeight(beat),hz:349.22823*2**(pitches[key]/12)})
   })
  })
  if(beats.length!==8)throw Error('Check phrase '+part+' / '+row)
 }))
 const firstCount=song.length
-song.push(...song.map(n=>({...n,y:n.y*.84,beat:n.beat+128,at:beatTime(n.beat+128)})))
+// Keep the same scale degrees on the same lanes through key changes.
+const lanes='gabCDEFGA'
+const glideAt=encoreAt-.85
+song.push(...song.map(n=>({...n,y:(lanes.indexOf(n.keyNote)-4)*.88,beat:n.beat+128,at:beatTime(n.beat+128)})))
+function revealLead(n){
+ if(n.beat===128)return encoreAt-glideAt
+ return n.beat<160?.7:n.beat<192?.62:n.beat<224?.55:.5
+}
+function visibleHeight(n,now){
+ if(n.beat<128)return n.y
+ const u=Math.max(0,Math.min(1,(now-n.at+revealLead(n))/.18))
+ return n.y*u*u*(3-2*u)
+}
 song.forEach((n,i)=>n.length=(song[i+1]?.at??duration)-n.at)
 // Solos, first coda, then a faster full reprise with two-bar and one-bar cuts.
 const cuts=[0,32,64,96,112,116,120,124]
@@ -537,38 +541,14 @@ for(let i=1;i<song.length-1;i++){
 </script><script>
 // Keep each finger assigned to its starting half, even if it slips across center.
 const pressed=new Map(),fingers=new Map()
-// The encore lets one finger start a glide without spending a reward.
-const freeGlide=()=>time>=encoreAt
-let dragStart=null,sliding=false,slideEnd=0
-const slideSeconds=6
-function endSlide(){
- if(!sliding)return
- sliding=false
- resetDrag();showPower()
- if(!freeGlide())slideTransition(false)
- if(holding&&new Set(pressed.values()).size<2)setHold(false)
-}
-function updateSlide(){
- if(freeGlide())return
- if(!sliding)return
- const left=slideEnd-songClock()
- if(left<=0){endSlide();return}
- const label='↕ 滑动 '+left.toFixed(1)+' s'
- if(slidePower.textContent!==label)slidePower.textContent=label
- slidePower.classList.toggle('ending',left<1.5)
-}
-// Check both when a hold starts and when its hit fills the meter.
+// The pickup to the reprise opens after the last first-pass note.
+const freeGlide=()=>time>=glideAt
+let dragStart=null,sliding=false
 function activateSlide(){
- if(!holding||sliding||!fingers.size)return
- if(!freeGlide()&&(fingers.size!==2||slideCharge<slideMax))return
- slideCharge=0
+ if(!freeGlide()||!holding||sliding||!fingers.size)return
  rebound=0
- slideEnd=freeGlide()?Infinity:songClock()+slideSeconds
  sliding=true
  resetDrag()
- updateSlide()
- if(!freeGlide())slideTransition(true)
- showPower()
 }
 function midpoint(){
  if(!fingers.size)return null
@@ -589,7 +569,6 @@ function slideFinger(e){
   else setHold(true,playTime(),true)
  }
  fingers.set(e.pointerId,e.clientY)
- if(sliding&&!freeGlide()&&songClock()>=slideEnd)endSlide()
  if(!sliding||!holding||!dragStart||state!=='run')return
  const delta=dragStart.center-midpoint()
  const dest=T.MathUtils.clamp(dragStart.y+delta*16/innerHeight,-5.1,5.1)
@@ -616,7 +595,7 @@ function setHold(active,at,soft=false){
   pool.forEach(t=>t.visible=false)
   if(!soft)brakeImpact(speed)
  }else{
-  endSlide()
+  sliding=false
   holdSound(false)
  }
  resetDrag();renderControls()
@@ -659,7 +638,7 @@ function release(id,cancelled=false){
  }
  if(sliding){
   if(fingers.size){renderControls();return}
-  endSlide()
+  sliding=false
  }
  if(new Set(pressed.values()).size<2)setHold(false)
  renderControls()
@@ -668,7 +647,7 @@ window.addEventListener('pointerdown',e=>{
  if(state!=='run'||e.button!==0||e.target.closest('button,dialog'))return
  e.preventDefault()
  document.body.setPointerCapture(e.pointerId)
- if(e.pointerType==='touch')fingers.set(e.pointerId,e.clientY)
+ if(e.pointerType==='touch'||freeGlide())fingers.set(e.pointerId,e.clientY)
  press(e.pointerId,e.clientX<innerWidth/2?1:-1)
  resetDrag()
 })
@@ -808,55 +787,13 @@ let world=0,passage=0,span,state='home',time=-lead,elapsed=0,muted=false,bestVal
 let points=0,combo=0,longest=0,next=0,tick=-4,idx=0,anchor=0,captionAt=0
 let y=0,motion=null,contact=-1
 let twins=0,turnHint=null,rebound=0
-const slideMax=10
-let slideCharge=0
 function showPower(){
- if(freeGlide()){
-  slidePower.classList.remove('ending')
-  slidePower.classList.add('ready')
-  slidePower.textContent='↕ 单指滑动 ∞'
-  return
- }
- if(sliding){slidePower.classList.add('ready');return}
- slidePower.classList.remove('ending')
- slidePower.textContent=slideCharge===slideMax?'双按滑动':'↕ '+slideCharge+' / '+slideMax
- slidePower.classList.toggle('ready',sliding||slideCharge===slideMax)
+ slidePower.hidden=!freeGlide()||state!=='run'
 }
 const songClock=()=>ctx?ctx.currentTime:performance.now()/1000
 try{bestValue=+localStorage.jingleBest||0}catch{}
-// Smooth 1x -> 0.25x -> 1x. Integrate once for playfield time, invert
-// the same curve to schedule each beat without pitching down the instruments.
-const slowLength=.76
-let slowStart=null
-function slowPhase(now){
- return slowStart===null?0:T.MathUtils.clamp((now-slowStart)/slowLength,0,1)
-}
-function playTime(now=songClock()){
- const u=slowPhase(now)
- return now-anchor-.375*slowLength*(u-Math.sin(2*pi*u)/(2*pi))
-}
-function audioTime(target){
- const now=songClock()
- if(slowStart===null)return Math.max(now,anchor+target)
- let lo=now,hi=Math.max(now,target+anchor+.375*slowLength)
- for(let i=0;i<12;i++){
-  const mid=(lo+hi)/2
-  if(playTime(mid)<target)lo=mid
-  else hi=mid
- }
- return hi
-}
-function slideTransition(on){
- if(state!=='run')return
- const now=songClock()
- anchor=now-playTime(now)
- slowStart=now
- slowCue.classList.toggle('leaving',!on)
- slowTitle.textContent=on?'滑动开启':'滑动结束'
- slowDetail.textContent=on?'6 秒 · 可松开一指':holding?'松开后轻点起飞':'轻点恢复飞行'
- slowCue.hidden=false
- slowCue.style.opacity=0
-}
+const playTime=()=>songClock()-anchor
+const audioTime=target=>Math.max(songClock(),anchor+target)
 function resize(){
  backdrop(world);span=W/H*12;cam.left=-span/2;cam.right=span/2;cam.updateProjectionMatrix()
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,2200/W));renderer.setSize(W,H,false)
@@ -914,24 +851,18 @@ function caption(){
  world=route[passage].part;backdrop(world);captionAt=time
  cin.hidden=false
  const replay=time>=encoreAt,launch=route[passage].beat===128
- if(launch){
-  slideCharge=0
-  if(sliding)slideEnd=Infinity
-  else activateSlide()
-  showPower()
- }
  if(launch||passage===0){
   if(ctx)echo.delayTime.setValueAtTime((replay?fastBeat:beatLength)/2,ctx.currentTime)
  }
  const label=launch?'ENCORE　·　192 BPM':replay?'加速重奏':passage>=4?'尾声':'ORBIT　0'+(world+1)
- cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'高潮 · 单指自由滑动':planet.textContent+' · '+instrument.textContent)
+ cin.innerHTML='<small>—　'+label+'　—</small>'+(launch?'听旋律 · 滑向音高':planet.textContent+' · '+instrument.textContent)
  track.textContent=replay?'♫　高潮　192 BPM':'♫　首遍　138 BPM'
 
 }
 function begin(){
- initAudio();clearControls();impactAt=-Infinity;slowStart=null;slowCue.hidden=true;controls.hidden=false
+ initAudio();clearControls();impactAt=-Infinity;controls.hidden=false
  passage=world=points=idx=next=combo=longest=y=0
- slideCharge=twins=rebound=0;turnHint=null;hint.hidden=true;slidePower.hidden=false
+ twins=rebound=0;turnHint=null;hint.hidden=true
  motion=null;contact=-1;cue.until=null;tick=-4;state='run';time=-lead;anchor=songClock()+lead
  for(const o of [...pool,...items,...sparks,demo])o.visible=false
  home.hidden=true;meter.hidden=pause.hidden=score.hidden=false
@@ -981,7 +912,6 @@ sound.onclick=()=>{
 }
 function show(title,msg,label,action){
  clearControls()
- slowStart=null;slowCue.hidden=true
  const old=state
  if(old==='run')ctx?.suspend()
  state='paused';heading.textContent=title;info.innerHTML=msg;ok.textContent=label;modal.showModal()
@@ -992,7 +922,7 @@ function show(title,msg,label,action){
  }
 }
 modal.oncancel=e=>{e.preventDefault();ok.click()}
-help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>首遍 10 连击后双按，单指可滑 6 秒。<br>高潮全程单指上下滑，随时松手再滑。<br>键盘可用 ← → 或 A D。','知道了')
+help.onclick=()=>show('星星就是音符','点左侧上升，点右侧下降。<br>随时同时按住两侧急停，松手保持静止。<br>到青色双星处双按，接住后松手，<br>按箭头反向点一下，直接起步 2 档。<br>第二章可双按后松开一指，也可直接滑。<br>星星从中线散开，高音往上，低音往下。<br>键盘可用 ← → 或 A D。','知道了')
 pause.onclick=()=>show('演奏暂停','已收集 '+points+' / '+song.length+' 颗星<br>双星　'+twins+'　·　最长连击　'+longest,'继续飞行')
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run')pause.click()}
 const bounds=new T.Box3()
@@ -1015,7 +945,8 @@ function judge(){
   const n=song[next],delta=n.at-time
   if(delta>(n.turnDir?.18:.11))break
   const twin=!!n.turnDir
-  if(Math.abs(n.y-y)<(twin?1.42:1.04)&&(!twin||holding))contact=next
+  const tolerance=n.beat>=128?.84:(twin?1.42:1.04)
+  if(Math.abs(n.y-y)<tolerance&&(!twin||holding))contact=next
   if(delta>.035)break
   const hit=contact===next
   if(!hit&&delta>-.085)break
@@ -1029,17 +960,10 @@ function judge(){
   }
   if(hit){
    if(twin)twins++
-   const wasReady=slideCharge===slideMax
-   if(!freeGlide()&&!sliding)slideCharge=Math.min(slideMax,slideCharge+1)
-   if(!wasReady&&slideCharge===slideMax){
-    activateSlide()
-    slidePower.animate([{transform:"scale(1.18)"},{transform:"scale(1)"}],350)
-   }
    points++;combo++;longest=Math.max(longest,combo)
    burst(hero.position.x,n.y,twin?32:22)
   }else{
    combo=0
-   if(slideCharge<slideMax)slideCharge=0
    burst(hero.position.x,n.y,9,true)
   }
   if(!twin)rebound=0
@@ -1052,7 +976,7 @@ function judge(){
 }
 function flight(){
  time=playTime()
- updateSlide()
+ if(freeGlide()&&slidePower.hidden){showPower();activateSlide()}
  flushPending(time)
  const section=passageAt(time)
  if(section!==passage){passage=section;caption()}
@@ -1083,18 +1007,21 @@ function flight(){
  judge()
  const shift=transitionAt(time)
  const upcoming=song[next]
- const turnSoon=upcoming?.turnDir&&upcoming.at-time<.8
+ const turnSoon=upcoming?.turnDir&&upcoming.beat<128&&upcoming.at-time<.8
  let label=''
- if(turnSoon){
+ if(freeGlide()){
+  if(time<encoreAt)label='准备滑动 · 高音上，低音下'
+  else if(upcoming?.turnDir&&upcoming.at-time<.3)label='双星 · 稳住'
+ }else if(turnSoon){
   const aligned=Math.abs(upcoming.y-y)<1.42
-  if(aligned)label=sliding?'对准双星 · 稳住':holding?'对准双星 · 保持双按':freeGlide()?'滑动稳住 · 接双星':'青色双星 · 双按急停'
-  else if(sliding||freeGlide())label=upcoming.y>y?'向上滑至双星 ↑':'向下滑至双星 ↓'
+  if(aligned)label=holding?'对准双星 · 保持双按':'青色双星 · 双按急停'
   else label='靠近双星再急停'
  }
  else if(turnHint&&time<turnHint.until){
   const up=turnHint.dir>0
-  label=sliding||freeGlide()?(up?'向上滑 ↑':'向下滑 ↓'):(holding?'松开 · ':'')+(up?'点左侧 ↑':'点右侧 ↓')+(rebound?' ×2':'')
- }else if(shift)label='转调  ·  '+keyNames[Math.floor(shift.beat/32)]+' → '+shift.key
+  label=(holding?'松开 · ':'')+(up?'点左侧 ↑':'点右侧 ↓')+(rebound?' ×2':'')
+ }
+ if(!label&&shift)label='转调  ·  '+keyNames[Math.floor(shift.beat/32)]+' → '+shift.key
  hint.hidden=!label
  if(hint.textContent!==label)hint.textContent=label
  const speed=span*(mobile?.44:.32)
@@ -1108,8 +1035,8 @@ function flight(){
  items.forEach((o,i)=>{
   const n=song[next+i]
   if(!n||(n.beat*beatLength-travel(time))*speed>span*.715+.55){o.visible=false;return}
-  const twin=!!n.turnDir
-  o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,n.y,.85)
+  const twin=!!n.turnDir&&(n.beat<128||n.at-time<=revealLead(n))
+  o.visible=true;o.position.set(hero.position.x+(n.beat*beatLength-travel(time))*speed,visibleHeight(n,time),.85)
   o.rotation.z=Math.sin(elapsed*3+n.beat)*.13
   o.scale.setScalar(Math.min(1,span*.105))
   o.userData.outline.visible=o.userData.body.visible=!twin
@@ -1132,12 +1059,6 @@ function frame(now){
  requestAnimationFrame(frame)
  let dt=Math.min(.05,(now-last)/1000);last=now
  if(state==='paused')return
- if(slowStart!==null){
-  const u=slowPhase(songClock())
-  dt*=1-.75*Math.sin(pi*u)**2
-  slowCue.style.opacity=Math.min(1,u*7,(1-u)*5)
-  if(u>=1){anchor+=.375*slowLength;slowStart=null;slowCue.hidden=true}
- }
  elapsed+=dt
  let a=elapsed
  for(let i=0;i<flakes.length;i+=3){
